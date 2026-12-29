@@ -120,10 +120,13 @@ export function roads(k: Kit, s: Surfaces, plants: Planting) {
               const spot = z + side * (2 + k.rand() * 6)
               const atEntrance = angle && x === 26 && Math.abs(z) === 104 && side > 0
               const color = k.pick(carPaint)
-              if (!atEntrance) k.car(side * 4.69, spot, (side * Math.PI) / 2, color)
+              // Local z runs along the kerb. Keep both candidate stalls clear of all park gates.
+              const canPark = (along: number) =>
+                !atEntrance && !(Math.abs(x) === 26 && side === -Math.sign(x) && Math.abs(along) < 4.5)
+              if (canPark(spot)) k.car(side * 4.69, spot, (side * Math.PI) / 2, color)
               if (k.rand() < 0.37) {
                 const second = k.pick(carPaint)
-                if (!atEntrance) k.car(side * 4.69, spot - side * 10.5, (side * Math.PI) / 2, second)
+                if (canPark(spot - side * 10.5)) k.car(side * 4.69, spot - side * 10.5, (side * Math.PI) / 2, second)
               }
             }
             if (k.rand() < 0.34) hydrant(k, side * 6.63, z - 7.5 * side)

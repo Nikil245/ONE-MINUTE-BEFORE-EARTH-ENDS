@@ -106,19 +106,28 @@ export async function runLiveVehiclePrechecks({ url = DEFAULT_URL } = {}) {
           const t = col.translation()
           if (Math.abs(t.x) < 1 && Math.abs(t.z + 21.62) < 0.5 && t.y > 0.2) {
             const he = col.shape.halfExtents
+            const model = window.review.k.assets.cars.comet
+            const roof = Math.max(...model.children.map(mesh => mesh.geometry.boundingBox.max.y))
             hits.push({
-              pos: [+t.x.toFixed(3), +t.y.toFixed(3), +t.z.toFixed(3)],
-              halfExtents: he ? [+he.x.toFixed(3), +he.y.toFixed(3), +he.z.toFixed(3)] : null,
+              roof,
+              yaw: 2 * Math.atan2(col.rotation().y, col.rotation().w),
+              height: he?.y * 2,
+              pos: [+t.x.toFixed(3), +t.y.toFixed(4), +t.z.toFixed(3)],
+              halfExtents: he ? [+he.x.toFixed(3), +he.y.toFixed(4), +he.z.toFixed(3)] : null,
             })
           }
         })
         return hits
       })
       assert.equal(cometCollider.length, 1, `Expected 1 Comet collider near (0, -21.62), found ${cometCollider.length}`)
-      assert.deepEqual(cometCollider[0].halfExtents, [2.3, 0.61, 1])
-      pass('PRE-01', 'Red Comet coupe collider verified at (0, 0.61, -21.62) with 4.6 x 1.22 x 2.0 m extents', cometCollider[0])
+      const [body] = cometCollider
+      assert.ok(Math.abs(body.roof - 1.255) < 1e-5 && Math.abs(body.height - body.roof) < 1e-5)
+      assert.ok(Math.abs(body.yaw - 0.025) < 1e-6)
+      assert.deepEqual(body.pos, [0, 0.6275, -21.62])
+      assert.deepEqual(body.halfExtents, [2.3, 0.6275, 1])
+      pass('PRE-01', 'Red Comet coupe collider verified at (0, 0.6275, -21.62) with 4.6 x 1.255 x 2.0 m extents', cometCollider[0])
     } catch (e) {
-      fail('PRE-01', 'Red Comet coupe collider verified at (0, 0.61, -21.62)', e)
+      fail('PRE-01', 'Red Comet coupe collider verified at (0, 0.6275, -21.62)', e)
     }
 
     // Precheck 2: Verify player can reach Comet driver-door alignment zone cleanly from Central Park

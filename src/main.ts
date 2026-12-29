@@ -110,7 +110,7 @@ async function main() {
   progress(79, 'Building districts')
   await afterPaint()
   architecture(k, s, plants)
-  const mixer = facilities(k, plants)
+  const { mixer, gates } = facilities(k, plants)
   const water = waterfront(k, s, plants)
   k.seal()
   physics.reset()
@@ -212,6 +212,7 @@ async function main() {
         renderer,
         control,
         physics,
+        gates,
         k,
         hero,
         audio,

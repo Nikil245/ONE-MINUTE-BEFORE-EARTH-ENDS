@@ -72,7 +72,10 @@ export function fountain(k: Kit, s: Surfaces) {
       }
       k.shade(0, 3.11, 5.9, 2)
     })
-  for (let i = 0; i < 4; i++) k.obstacle(0, 0.599, 0, 2.765, 1.073, 6.707, (i * tau) / 8)
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * tau) / 8
+    k.barrier(0, 0.599, 0, 2.765, 1.073, 6.707, 2.4, angle)
+  }
   // Protect the orbit camera from the projecting bowls and the arcing spray.
   k.physics.cylinder(0, 1.22, 0, 2.18, 2.44)
   k.physics.cylinder(0, 2.93, 0, 1.01, 1.86)

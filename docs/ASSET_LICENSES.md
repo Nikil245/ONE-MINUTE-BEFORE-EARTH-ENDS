@@ -23,7 +23,7 @@ Vite copies font binaries into hashed local build assets. No font CDN is used.
 
 ## Project originals and reference
 
-- The T−60 project created the unbranded Comet coupe and sedan in [scripts/vehicles.mjs](../scripts/vehicles.mjs). Run `npm run vehicles` to rebuild `public/models/vehicles/comet.glb` and `sedan.glb`. They use original section profiles, panel meshes, glazing, wheels, lights and trim.
+- The T−60 project created the unbranded Comet coupe and sedan in [scripts/vehicles.mjs](../scripts/vehicles.mjs). Run `npm run vehicles` for `public/models/vehicles/sedan.glb`. Use `npm run vehicles -- both` to also rebuild the interim `public/models/vehicles/comet.glb`. They use original section profiles, panel meshes, glazing, wheels, lights and trim.
 - The T−60 project also created the wordmark and icons in `index.html`, canvas advertisements, signs, environment map, water normals, vegetation, buildings, street props and remaining models in `src/world/`. The noise-based ambience is generated in `src/core/Ambience.ts`. These are project originals with no third-party asset attribution requirement. No standalone redistribution license is specified.
 - The owner supplied the Gemini reference clip in `references/`. Its frames are study material. Ownership and external redistribution rights are unverified. Neither video nor frames ship in `dist/`.
 - Screenshots in `docs/screenshots/` are captures of this WebGL prototype.

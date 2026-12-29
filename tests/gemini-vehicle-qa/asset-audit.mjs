@@ -1,5 +1,6 @@
 // Runnable asset readiness audit for public/models/vehicles/comet.glb, sedan.glb, and meridian.glb.
 // Verifies intact baseline geometry/materials and reports missing driveable vehicle nodes as PENDING.
+import { Box3, Vector3 } from 'three'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -26,6 +27,64 @@ function readPositions(gltf, bin, accIdx) {
     out[i * 3 + 2] = bin.readFloatLE(base + 8)
   }
   return out
+}
+
+// Both interim models use unindexed VEC3 positions, normals and vertex colors.
+// Verify the serialized bytes, not just the exporter's metadata.
+function validateVehicle({ gltf, bin }, name) {
+  const checks = name === 'comet' ? [5586, 4.73356, 1.255] : [4168, 4.571, 1.482]
+  const wheels = new Set()
+  let triangles = 0
+  const bounds = new Box3()
+  const vertex = new Vector3()
+  const materials = new Set()
+  for (const mesh of gltf.meshes) {
+    for (const p of mesh.primitives) {
+      assert.equal(p.indices, undefined)
+      const mat = gltf.materials[p.material]
+      assert.ok(mat?.pbrMetallicRoughness)
+      materials.add(mat.name)
+      const count = gltf.accessors[p.attributes.POSITION].count
+      assert.equal(count % 3, 0)
+      triangles += count / 3
+      for (const key of ['POSITION', 'NORMAL', 'COLOR_0']) {
+        const idx = p.attributes[key]
+        const acc = gltf.accessors[idx]
+        assert.equal(acc.type, 'VEC3')
+        assert.equal(acc.componentType, 5126)
+        assert.equal(acc.count, count)
+        const values = readPositions(gltf, bin, idx)
+        assert.ok(values.every(Number.isFinite), name + ' non-finite ' + key)
+        const box = new Box3().setFromArray(values)
+        assert.deepEqual(acc.min, box.min.toArray())
+        assert.deepEqual(acc.max, box.max.toArray())
+        if (key === 'POSITION') {
+          bounds.union(box)
+          const center = box.getCenter(new Vector3())
+          let radiusSq = 0
+          for (let i = 0; i < values.length; i += 3) {
+            vertex.fromArray(values, i)
+            radiusSq = Math.max(radiusSq, vertex.distanceToSquared(center))
+            if (Math.abs(vertex.y) < 1e-6 && Math.abs(vertex.z) > 0.7) {
+              const axle = vertex.x < 0 ? -1.5 : 1.48
+              if (Math.abs(vertex.x - axle) < 1e-5) wheels.add(axle + '/' + Math.sign(vertex.z))
+            }
+          }
+          assert.ok(Number.isFinite(radiusSq) && radiusSq > 0)
+        } else if (key === 'NORMAL') {
+          for (let i = 0; i < values.length; i += 3)
+            assert.ok(Math.abs(vertex.fromArray(values, i).length() - 1) < 1e-4, name + ' invalid normal')
+        }
+      }
+    }
+  }
+  assert.deepEqual(materials, new Set(['paint', 'trim', 'lights', 'windows', 'details']))
+  assert.equal(wheels.size, 4)
+  assert.equal(triangles, checks[0])
+  const size = bounds.getSize(new Vector3()).toArray()
+  assert.ok(Math.abs(bounds.min.y) < 1e-6)
+  assert.ok(Math.abs(size[0] - checks[1]) < 1e-4 && Math.abs(size[1] - checks[2]) < 1e-5 && Math.abs(size[2] - 2.242) < 1e-5)
+  return { triangles, size, wheels: wheels.size }
 }
 
 export function runAssetAudit() {
@@ -88,15 +147,15 @@ export function runAssetAudit() {
     max: cometBounds.max.map((n) => +n.toFixed(4)),
   })
 
-  if (cometNaNFloats === 0) {
-    pass('ASSET-08', 'Comet GLB contains zero NaN vertices and valid glTF accessor min/max bounds', { nanFloats: 0 })
-  } else {
-    fail(
-      'ASSET-08',
-      'Comet GLB contains zero NaN vertices and valid glTF accessor min/max bounds',
-      `Found ${cometNaNFloats} NaN position floats (${cometNaNFloats / 3} corrupt vertices) caused by d.length vs d.length() in scripts/vehicles.mjs:29`,
-      { nanMeshes },
-    )
+  const integrity = 'Comet and sedan GLBs have finite attributes, exact bounds, intact materials and grounded wheels'
+  try {
+    assert.equal(cometNaNFloats, 0)
+    pass('ASSET-08', integrity, {
+      comet: validateVehicle(comet, 'comet'),
+      sedan: validateVehicle(parseGLB('public/models/vehicles/sedan.glb'), 'sedan'),
+    })
+  } catch (err) {
+    fail('ASSET-08', integrity, err.message, {nanMeshes})
   }
 
   // Check driveable asset readiness (reported PENDING if not yet split in comet.glb)

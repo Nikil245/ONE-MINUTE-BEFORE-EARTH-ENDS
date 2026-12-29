@@ -431,6 +431,7 @@ function house(k: Kit, s: Surfaces, plants: Planting) {
   k.box(0, 0.22, 4.68, 2.89, 0.163, 1.36, 0xb9ae99)
   k.box(0, h - 0.166, -0.99, w + 0.329, 0.257, 10.219, 0xe1d0b8)
   for (const dx of [-1, 1]) {
+    k.obstacle(1.328 * dx, 1.63, 4.864, 0.168, 2.75, 0.168)
     k.post(1.328 * dx, 1.63, 4.864, 0.084, 2.75, 0xf3e4cd)
     for (const dz of [-3, 1])
       k.box((w * 0.5 + 0.022) * dx, 1.914, dz, 0.093, 1.719, 1.814, 0x3a5362, 0, k.glass)

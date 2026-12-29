@@ -199,8 +199,12 @@ export class Explorer {
       .multiplyScalar(slow || this.key('KeyC') ? cfg.walk : fast ? cfg.sprint : cfg.speed)
     this.accumulator += dt
     while (this.accumulator + 1e-9 >= cfg.step) {
-      this.step()
       this.accumulator -= cfg.step
+      if (this.step()) {
+        // Abort this frame too. No old interpolation, held input or landing cues after a fall.
+        this.reset()
+        return
+      }
     }
     const feet = this.physics.sample(this.accumulator / cfg.step, this.sample)
     this.hero.place(feet, this.heading)
@@ -265,7 +269,7 @@ export class Explorer {
       this.hero.motion.takeoff()
       this.jumpTime = 0
     }
-    p.step(this.velocity, launch)
+    if (p.step(this.velocity, launch)) return true
     if (p.grounded) {
       if (this.airTime > 0.075) this.hero.motion.land(p.speed)
       this.airTime = 0
@@ -273,6 +277,7 @@ export class Explorer {
       this.airTime += dt
       this.jumpTime = 0
     }
+    return false
   }
   // Development screenshot poses use the same rendered world and free camera.
   pose(from: number[], to: number[]) {

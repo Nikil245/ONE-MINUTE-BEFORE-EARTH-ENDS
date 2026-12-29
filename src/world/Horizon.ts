@@ -163,7 +163,7 @@ function bridge(k: Kit) {
   k.obstacle(0, -0.51, -243, 17.8, 1, 188)
   for (const side of [-1, 1]) {
     k.box(side * 8.66, 0.55, -246, 0.322, 1.138, 194, 0xb9a795)
-    k.obstacle(side * 8.66, 0.85, -246, 0.322, 1.7, 194)
+    k.barrier(side * 8.66, 0.85, -246, 0.322, 1.7, 194, 3)
     k.box(side * 0.113, 0.006, -246, 0.101, 0.01, 194, 0xf5b644)
     for (let i = 0; i < 31; i++) k.box(side * 3.61, 0.005, -153 - i * 6.06, 0.111, 0.01, 2.827, 0xeee2cc)
     for (let i = 0; i < 9; i++) streetLamp(k, side * 8.402, -152 - i * 20, (-side * Math.PI) / 2)
@@ -260,7 +260,8 @@ export function waterfront(k: Kit, s: Surfaces, plants: Planting) {
           mid = side * (150 - len / 2)
         k.box(mid, -1, 143, len, 2.32, 14, new T.Color(1.78, 1.68, 1.37), 0, s.paving)
         k.obstacle(mid, 0.077, 143, len, 0.158, 14)
-        k.obstacle(mid, 0.67, 149, len, 1.35, 0.443)
+        // Overlap the split spans and meet the bridge rails at the north opening.
+        k.barrier(mid, 0.67, 149, len + 0.4, 1.35, 0.443, 3)
         for (let j = gap + 0.26; j < 150; j += 4.52) {
           k.box(side * j, 0.75, 149, 0.51, 1.196, 0.492, 0xbaae98)
           k.box(side * j, 1.369, 149, 0.639, 0.113, 0.638, 0xcfbda6)

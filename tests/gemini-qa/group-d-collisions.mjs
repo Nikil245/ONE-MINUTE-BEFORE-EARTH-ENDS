@@ -187,7 +187,7 @@ export async function runGroupD({ url = DEFAULT_URL } = {}) {
     await suite.test('D4', 'Red sports car (Comet) and parked sedans block sprint & test jump-onto-vehicle behavior', async () => {
       const res = await page.evaluate(() => {
         const qa = window.__qa
-        // Comet coupe at (0, -21.62), yaw=0.025, box 4.6 x 1.22 x 2 -> Z spans roughly -22.62..-20.62, X spans -2.3..2.3
+        // Comet coupe at (0, -21.62), yaw=0.025, box 4.6 x 1.255 x 2 -> Z spans roughly -22.62..-20.62, X spans -2.3..2.3
         qa.place(0, -18.5, 0)
         const cometDriverSide = qa.drive(['ShiftLeft', 'KeyW'], 90)
         qa.place(0, -24.8, 0)
@@ -197,17 +197,17 @@ export async function runGroupD({ url = DEFAULT_URL } = {}) {
         qa.place(4.5, -21.62, 0)
         const cometTail = qa.drive(['ShiftLeft', 'KeyA'], 90)
 
-        // Attempt to jump onto Comet from road (y=0) — stop after 45 ticks to check if mounted, then dismount
+        // Preserve the original curb-side start and check the entire jump through landing.
         qa.place(0, -19.0, 0)
-        const cometJumpRoad = qa.drive(['ShiftLeft', 'KeyW'], 45, { jumpAt: [10] })
+        const cometJumpRoad = qa.drive(['ShiftLeft', 'KeyW'], 70, { jumpAt: [10] })
         const cometDismount = qa.drive(['KeyS'], 90)
 
-        // Parked sedan on Bridge Ave: z = -78 + 19 = -59, x = 4.68 (visual roof 1.482m, collider top 1.22m)
+        // Parked sedan on Bridge Ave: z = -78 + 19 = -59, x = 4.68 (roof and collider top 1.482m)
         qa.place(2.0, -59, 0)
         const sedanSprint = qa.drive(['ShiftLeft', 'KeyD'], 90)
         // Attempt jump onto parked sedan from road (y=0)
         qa.place(2.0, -59, 0)
-        const sedanJumpRoad = qa.drive(['ShiftLeft', 'KeyD'], 45, { jumpAt: [10] })
+        const sedanJumpRoad = qa.drive(['ShiftLeft', 'KeyD'], 70, { jumpAt: [10] })
         const sedanDismount = qa.drive(['KeyA'], 90)
 
         return {
@@ -231,11 +231,12 @@ export async function runGroupD({ url = DEFAULT_URL } = {}) {
       // Verify player never gets stuck after jumping onto either vehicle
       assert.ok(res.cometDismount.end[1] < 0.2 && res.cometDismount.grounded, `Stuck after Comet jump: ${JSON.stringify(res.cometDismount)}`)
       assert.ok(res.sedanDismount.end[1] < 0.2 && res.sedanDismount.grounded, `Stuck after Sedan jump: ${JSON.stringify(res.sedanDismount)}`)
-      // Flag unintended mounting of sedan roof at collider top 1.24m (26cm inside visual 1.482m roof)
-      assert.ok(
-        res.sedanJumpRoad.end[1] < 0.5,
-        `Player vaulted onto parked sedan collider at Y=${res.sedanJumpRoad.end[1]}m (26 cm below visual 1.48m roof); Comet also mounted at Y=${res.cometJumpRoad.end[1]}m`,
-      )
+      // Tick 45 is only 27 ticks after takeoff. Verify peak, side clearance and actual landing.
+      for (const jump of [res.cometJumpRoad, res.sedanJumpRoad]) {
+        assert.ok(jump.maxY > 0.8 && jump.maxY < 1.15, JSON.stringify(jump))
+        assert.ok(jump.grounded && jump.end[1] < 0.2 && !jump.resetDetected, JSON.stringify(jump))
+      }
+      assert.ok(res.sedanJumpRoad.end[0] < 3.6 && res.cometJumpRoad.end[2] > -20.5)
       return res
     })
 
@@ -262,7 +263,7 @@ export async function runGroupD({ url = DEFAULT_URL } = {}) {
         qa.place(8.0, -18.5, 0.15)
         const curbDownJog = qa.drive(['KeyW'], 60)
 
-        // Grass bed visual vs collider check in Central Park: grass visual top is y=0.195, floor collider y=0.15
+        // Grass bed visual vs collider check in Central Park: grass visual top is y=0.165, floor collider y=0.15
         qa.place(6.0, 10.0, 0.15)
         const grassFeetY = window.review.physics.feet.y
 
@@ -403,6 +404,10 @@ export async function runGroupD({ url = DEFAULT_URL } = {}) {
       assert.ok(res.bridgeEnd.end[2] > -304.8, `Walked past bridge ROAD CLOSED barrier: Z=${res.bridgeEnd.end[2]}`)
       assert.ok(res.voidFall.resetDetected, 'Falling below Y=-4 should respawn rather than fall indefinitely')
 
+      assert.deepEqual(res.postFallState.explorerVelocity, [0, 0, 0])
+      assert.equal(res.postFallState.heroState, 'IDLE')
+      assert.equal(res.postFallState.explorerHeading, 3.142)
+      assert.ok(Math.abs(res.postFallState.feet[2] - 6.9) < 0.001)
       // Boundary escape checks!
       const escapedDirect = res.directJumpOverRail.end[2] > 149.2 || res.directJumpOverRail.resetDetected
       const escapedViaBench = res.jumpFromBenchOverRail.end[2] > 149.2 || res.jumpFromBenchOverRail.resetDetected

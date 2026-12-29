@@ -10,6 +10,8 @@
 
 `core/Physics.ts` owns one Rapier world and a 1.76 m kinematic capsule. Movement uses a 60 Hz timestep with gravity, ground snap, autostep, obstacle sliding and a grounded jump. A sphere sweep limits the boom immediately, then damping extends it when clear. The 0.17 m camera sphere excludes the capsule. The controller steps up 0.27 m, snaps down 0.24 m and treats slopes through 45° as climbable. A shallow downward probe prevents intermittent stalls against large flat paving slabs. Space initiates a 147 ms anticipation before a 5.8 m/s takeoff under 17.5 m/s² gravity.
 
+A fall below Y −4 signals Explorer to end the frame and use the same reset as R. The player and camera query separate collision groups at rails, the fountain and locked gates. A short horizontal foot sweep against vehicle bodies prevents edge lift during jumps. See [Phase 2.7](PHASE_2_7.md) for the measured heights, gate switches and vehicle regeneration commands.
+
 ## Character and motion
 
 `player/Character.ts` places one GLTFLoader scene at `physics.sample(alpha, out)` with a 9 mm sole correction for capsule clearance and the paving overlay. The asset faces +Z in bind space. A π rotation faces it north at spawn. A child Scene groups the same four skinned primitives for the directional depth pass. The character remains hidden during the title and visible through the fly-in.

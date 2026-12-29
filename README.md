@@ -10,6 +10,8 @@ Phase 2 adds a playable, animated protagonist to the intact coastal city. Enter 
 
 [![The player at Central Park](docs/screenshots/phase-2/01-fountain.jpg)](docs/screenshots/phase-2/01-fountain.jpg)
 
+[Phase 2.7 repairs and gallery](docs/PHASE_2_7.md) · [Watch the collision checks](docs/recordings/phase-2-7.mp4)
+
 ## Run locally
 
 Use a modern WebGL2 desktop browser. The development tools were tested with Node 20.20.2 and npm 10.8.2. Dependencies are installed in the current workspace. From a fresh checkout run `npm ci` once.
@@ -57,7 +59,7 @@ npm run test:traverse
 npm run record:player  # Requires FFmpeg with libx264 and AAC
 ```
 
-With the production preview running, use `PREVIEW=1 T60_URL=http://127.0.0.1:4173/ npm run test:browser` for a smoke test. `npm run vehicles` regenerates the included GLBs and is only needed after editing their generator.
+With the production preview running, use `PREVIEW=1 T60_URL=http://127.0.0.1:4173/ npm run test:browser` for a smoke test. `npm run vehicles` regenerates the background sedan only. Use `npm run vehicles -- both` only when intentionally rebuilding the interim Comet too.
 
 ## Review gallery
 

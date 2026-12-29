@@ -1,3 +1,64 @@
+# Phase 2.7 verification
+
+[Repair report and ten screenshots](PHASE_2_7.md) · [18-second gameplay recording](recordings/phase-2-7.mp4)
+
+## Results on 29 December 2026
+
+| Check | Before | Repaired |
+| --- | --- | --- |
+| TypeScript, production build, browser and player suites | Passed | Passed |
+| Independent city QA | 33 passed, 6 failed, preview skipped. A8 passed separately with preview enabled. | 40/40 with preview, including 9/9 collisions |
+| Vehicle QA | 8 passed, ASSET-08 failed, 46 pending | 9 passed, 0 failed, 46 pending |
+| Blender native GLB imports | Historical inspection required sanitized copies | Both production files imported directly |
+| Additional live collision tests | Added this phase | Passed |
+
+Development requires Vite on port 5173. Start the preview on 4173 after building. Use separate terminals for those two servers. Run the browser suites sequentially on an otherwise idle GPU.
+
+```sh
+npm run typecheck
+npm run build
+npm run dev -- --port 5173 --strictPort
+npm run preview -- --port 4173 --strictPort
+npm run test:browser
+npm run test:player
+WITH_PREVIEW=1 node tests/gemini-qa/run-all.mjs
+node tests/gemini-vehicle-qa/run-all.mjs
+PROFILE=1 node scripts/repairs.mjs
+/snap/bin/blender -b --factory-startup --python-exit-code 1 -P scripts/validate-vehicles.py
+```
+
+The browser run reported no warnings, console errors, page errors or failed requests. Preview excluded the development review handle. All ten animation states passed. At 30, 60 and 144 simulated updates/s the 60 Hz controller maintained a 0.913 m jump and 1.795 / 3.801 / 6.800 m/s walking, jogging and sprinting speeds. The route produced 68 footfalls, none airborne or blocked, with three takeoffs and three landings. The boom retracted to 1.38 m, recovered to 3.24 m after 17 frames and returned to 3.73 m.
+
+### Regression coverage and corrected assumptions
+
+- D1, D3, D4, D5, D6 and D7 failed before repairs. D7 now also asserts the recovery position, zero Explorer velocity, heading and idle state.
+- D4's original sedan assertion checked Y below 0.5 m at tick 45. Input at tick 10 and anticipation put takeoff at tick 18. At tick 45 a correctly blocked character was still descending at Y 0.793. At tick 60 it was at Y 0.020. D4 now runs through tick 70, asserts the peak range on both cars, checks the approach side, requires grounding below 0.2 m with no reset and retains the escape checks. The old Comet starting point at Z −19 is on the curb side of the road.
+- PRE-01 expected the obsolete 0.61 m half-height. It now compares the collider against the loaded 1.255 m roof, including the 0.6275 m half-height, exact count, center, footprint and yaw. ASSET-08 covers both GLBs, all three float attributes, actual accessor extrema, unit normals, bounds, wheel contacts, material sets and triangle counts.
+- `scripts/repairs.mjs` runs against the live development world. It checks Three.js bounds, six vehicle approaches at 30 jump timings each, roof drops and elevated running jumps, corners, seams, bridge joints, bench and car-height launches, camera filtering, unlocking and relocking both gates, and a held sprint fall on a two-step frame. Recovery must suppress false audio and clear the gait, input and camera history. Synthetic platforms and audio interception are confined to that browser session. Omit `PROFILE=1` for just the regressions.
+
+## Phase 2.7 performance
+
+Zorin OS 18.1, Chrome 158 headless WebGL2, ANGLE OpenGL 4.5 on the NVIDIA GeForce RTX 3050 4 GB Laptop GPU, 1440 × 900, DPR 1, 60 Hz animation clock. The first six rows compare the independent Group E baseline with the first complete repaired run. A second full pass on the final files also scored 40/40, with all six views at 60 FPS and 16.7–16.8 ms p95. The final five are additional High preset samples from `scripts/repairs.mjs`. Stationary and jog samples ran for 2.5 s each, sprint for 4.5 s. All measured views averaged 60.0 FPS. Dashes indicate no matching pre-repair sample.
+
+| View | Before p95 ms | Repaired p95 ms | Repaired final calls | Repaired final triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Central Park High | 16.8 | 16.7 | 235 | 1,239,954 |
+| Central Park Medium | 16.7 | 16.7 | 228 | 1,181,314 |
+| Central Park Low | 16.7 | 16.7 | 210 | 1,130,863 |
+| Downtown | 16.7 | 16.8 | 159 | 980,844 |
+| Waterfront | 16.8 | 16.7 | 205 | 1,574,856 |
+| Sprint | 16.7 | 16.8 | 158 | 979,480 |
+| Meridian Research | — | 16.8 | 154 | 903,670 |
+| Coastal Defense | — | 16.7 | 151 | 876,100 |
+| Jog | — | 16.8 | 163 | 995,328 |
+| Camera against facade | — | 16.8 | 192 | 1,057,854 |
+| Comet approach | — | 16.7 | 197 | 1,180,244 |
+
+The original Phase 2 park, downtown and waterfront samples below also measured 60 FPS. The matched Group E p95 differences were at most 0.1 ms. The sprint had no frame intervals over 20 ms in either run. Waterfront calls ranged from 111 to 205 both times as reflections refreshed. A separate repaired browser test sampled the lighter waterfront frame at 111 calls and 787,437 triangles. Thirty resets kept the same 134 geometries, 42 textures and 40 shader programs. The ten preset cycles passed. These short, capped samples show no material frame-time regression. They do not establish sustained performance on a high-refresh display.
+
+---
+
+
 # Phase 2 verification
 
 [Review the protagonist and controls](PHASE_2.md) · [Watch gameplay](recordings/phase-2-gameplay.mp4)

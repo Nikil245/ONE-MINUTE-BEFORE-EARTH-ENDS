@@ -14,7 +14,12 @@ const v = (...xyz) => new T.Vector3(...xyz)
 const black = 0x151b22,
   chrome = 0xc7c6bf,
   glass = 0x263747
-for (const sport of [true, false]) {
+// Regenerating traffic must never overwrite a separately authored hero car.
+const target = process.argv[2] ?? 'sedan'
+if (!['sedan', 'interim-comet', 'both'].includes(target))
+  throw new Error('Expected sedan, interim-comet or both')
+const radius = 0.351
+for (const sport of target === 'both' ? [true, false] : [target === 'interim-comet']) {
   const parts = { paint: [], trim: [], windows: [], lights: [], details: [] }
   const detail = 'details'
   function add(name, g, c = 0xffffff) {
@@ -28,7 +33,7 @@ for (const sport of [true, false]) {
   }
   function bar(name, a, b, r, c) {
     const d = v(...b).sub(v(...a))
-    const g = new T.CylinderGeometry(r, r, d.length, 6)
+    const g = new T.CylinderGeometry(r, r, d.length(), 6)
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(v(0, 1, 0), d.normalize()))
     add(name, g.translate(...v(...a).lerp(v(...b), 0.5)), c)
   }
@@ -176,23 +181,23 @@ for (const sport of [true, false]) {
       )
     for (const x of [-1.5, 1.48]) {
       const z = sport ? 0.978 : 0.914
-      const wheel = (r, b, l, c, seg = 22, target = detail, y = 0.351) =>
+      const wheel = (r, b, l, c, seg = 22, target = detail, y = radius) =>
         add(target, new T.CylinderGeometry(r, r, b, seg).rotateX(Math.PI / 2).translate(x, y, l * s), c)
-      wheel(0.378, 0.018, z + 0.014, 0x161619)
-      wheel(0.351, 0.233, z - 0.06, 0x262528, 16, 'trim')
+      wheel(radius, 0.018, z + 0.014, 0x161619)
+      wheel(radius, 0.233, z - 0.06, 0x262528, 16, 'trim')
       wheel(0.26, 0.018, z + 0.06, 0x898c91, 14, 'trim')
       wheel(0.227, 0.018, z + 0.071, black)
       wheel(0.145, 0.018, z + 0.082, 0x4d5051)
       wheel(0.073, 0.024, z + 0.096, chrome, 10)
       wheel(0.046, 0.031, z + 0.111, black, 10)
-      add(detail, new T.TorusGeometry(0.297, 0.011, 5, 24).translate(x, 0.351, (z + 0.057) * s), 0x404245)
+      add(detail, new T.TorusGeometry(0.297, 0.011, 5, 24).translate(x, radius, (z + 0.057) * s), 0x404245)
       for (let a = 0; a < Math.PI * 2 - 0.01; a += Math.PI / (sport ? 5 : 3)) {
         add(
           detail,
           new T.BoxGeometry(0.037, 0.202, 0.022)
             .translate(0, 0.143, 0)
             .rotateZ(a)
-            .translate(x, 0.351, (z + 0.091) * s),
+            .translate(x, radius, (z + 0.091) * s),
           chrome,
         )
       }
@@ -262,7 +267,10 @@ for (const sport of [true, false]) {
       roughness: name === 'trim' || name === detail ? 0.49 : 0.12,
     })
     mat.name = name
-    const mesh = new T.Mesh(mergeGeometries(list), mat)
+    const geometry = mergeGeometries(list)
+    for (const [attribute, data] of Object.entries(geometry.attributes))
+      if (!data.array.every(Number.isFinite)) throw new Error('Non-finite ' + name + '.' + attribute)
+    const mesh = new T.Mesh(geometry, mat)
     mesh.name = name
     scene.add(mesh)
   }

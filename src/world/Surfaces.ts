@@ -53,7 +53,10 @@ export function surfaces(k: Kit) {
     5,
   )
   const path = tiled(standard({ map: t.large_floor_tiles_02, roughness: 0.7 }), 4)
-  const grass = tiled(standard({ map: t.grass_ground, roughness: 1 }), 6)
+  const grass = tiled(
+    standard({ map: t.grass_ground, roughness: 1, polygonOffset: true, polygonOffsetUnits: -1 }),
+    6,
+  )
   const stone = tiled(standard({ map: t.white_plaster_02, roughness: 0.78 }), 3.75, true)
   return { road, paving, path, grass, stone }
 }

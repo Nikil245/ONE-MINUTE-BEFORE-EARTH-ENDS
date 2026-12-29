@@ -2,6 +2,11 @@ import * as T from 'three'
 import { Assets } from '../core/Assets'
 import type { Physics } from '../core/Physics'
 
+export const vehicleBodies = {
+  comet: { length: 4.6, height: 1.255, width: 2 },
+  sedan: { length: 4.48, height: 1.482, width: 1.84 },
+} as const
+
 export const tau = 2 * Math.PI
 export const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
 type Tint = T.ColorRepresentation
@@ -116,6 +121,10 @@ export class Kit {
   obstacle(x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
     const p = this.at(x, y, z)
     this.physics.box(p.x, p.y, p.z, w, h, d, a + this.angle)
+  }
+  barrier(x: number, y: number, z: number, w: number, h: number, d: number, top: number, yaw = 0) {
+    const p = this.at(x, y, z)
+    return this.physics.barrier(p.x, p.y, p.z, w, h, d, top, this.angle + yaw)
   }
   place(
     geometry: T.BufferGeometry,
@@ -266,6 +275,8 @@ export class Kit {
     this.place(geo, this.ink, 0xffffff, x, y, z, w, h, 1, yaw, false)
   }
   car(x: number, z: number, yaw: number, color: Tint, sport = false) {
+    // Body footprint excludes mirrors and projecting trim. Roof height is measured from the GLB.
+    const shape = sport ? vehicleBodies.comet : vehicleBodies.sedan
     this.local(x, z, yaw, () => {
       this.assets.cars[sport ? 'comet' : 'sedan'].traverse((o) => {
         if (o instanceof T.Mesh)
@@ -285,7 +296,8 @@ export class Kit {
           )
       })
       this.shade(0, 0, 6.6, 3.35, 0.013)
-      this.obstacle(0, 0.61, 0, 4.6, 1.22, 2)
+      const center = this.at(0, 0, 0)
+      this.physics.vehicle(center.x, center.z, this.angle, shape)
     })
   }
   seal() {

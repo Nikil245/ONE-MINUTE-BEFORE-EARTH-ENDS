@@ -87,13 +87,13 @@ export function park(k: Kit, s: Surfaces, plants: Planting) {
         }
         pts.push(new T.Vector2(side * 15.9, -17.58), new T.Vector2(side * 1.96, -17.58))
         const grass = new T.ShapeGeometry(new T.Shape(pts)).rotateX(-Math.PI / 2)
-        k.place(grass, s.grass, new T.Color(0.81, 1.68, 0.61), 0, 0.195, 0, 1, 1, 1, 0, false)
+        k.place(grass, s.grass, new T.Color(0.81, 1.68, 0.61), 0, 0.165, 0, 1, 1, 1, 0, false)
         for (let j = 0; j < pts.length; j++) {
           const a = pts[j],
             b = pts[(j + 1) % pts.length]
           k.box(
             (a.x + b.x) / 2,
-            0.196,
+            0.172,
             -(a.y + b.y) / 2,
             0.142,
             0.076,

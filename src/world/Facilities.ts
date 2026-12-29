@@ -17,6 +17,7 @@ function gate(k: Kit, military: boolean) {
   for (const side of [-1, 1]) {
     fence(k, side * 10.522, 16, 11.01)
     k.local(side * 16, 0, Math.PI / 2, () => fence(k, 0, 0, 32))
+    k.obstacle(side * 5.16, 1.731, 16, 0.588, 3.26, 0.649)
     k.box(side * 5.16, 1.731, 16, 0.588, 3.26, 0.649, iron)
     k.post(side * 5.16, 3.48, 16, 0.128, 0.226, 0xff6b12, false, k.light)
     k.box(side * 4.457, 0.854, 16, 0.256, 1.44, 0.31, 0xc99231)
@@ -30,11 +31,12 @@ function gate(k: Kit, military: boolean) {
   fence(k, 0, -16, 32)
   k.box(0, 1.213, 16, 8.914, 0.219, 0.125, 0xfffcdb)
   for (let i = -6; i <= 6; i++) k.trim(i * 0.68, 1.214, 16, 0.325, 0.222, 0.135, 0xb33322)
-  k.obstacle(0, 0.642, 16, 9.02, 1.21, 0.24)
+  const setLocked = k.barrier(0, 0.642, 16, 9.02, 1.21, 0.24, 3)
   k.box(7.69, 1.777, 13.079, 3.69, 3.302, 3.68, olive)
   k.box(7.69, 2.28, 13.079, 3.763, 1.1, 3.764, 0x293d42, 0, k.glass)
   k.box(7.69, 3.51, 13.079, 4.145, 0.316, 4.231, shell)
   k.obstacle(7.69, 1.777, 13.079, 3.69, 3.302, 3.68)
+  return setLocked
 }
 function dish(k: Kit, x: number, y: number, z: number, r: number) {
   k.post(x, y + 1.3, z, 0.191, 2.766, iron)
@@ -51,6 +53,7 @@ function dish(k: Kit, x: number, y: number, z: number, r: number) {
 }
 
 export function facilities(k: Kit, plants: Planting) {
+  const gates = new Map<'research' | 'defense', (locked: boolean) => void>()
   const sweep = new T.Group()
   sweep.position.set(-108, 10.438, -62)
   k.scene.add(sweep)
@@ -65,7 +68,7 @@ export function facilities(k: Kit, plants: Planting) {
     )
     .play()
   k.local(104, -52, 0, () => {
-    gate(k, false)
+    gates.set('research', gate(k, false))
     k.box(0, 5.66, -4, 26, 11.17, 18, 0x273841, 0, k.glass)
     k.obstacle(0, 5.73, -4, 26.15, 11.41, 18.246)
     for (const y of [4.627, 8.21, 11.746]) k.box(0, y, -4, 27.69, 0.65, 19.244, shell)
@@ -90,7 +93,7 @@ export function facilities(k: Kit, plants: Planting) {
     for (const side of [-1, 1]) plants.tree(13.86 * side, 11, 0.88)
   })
   k.local(-104, -52, 0, () => {
-    gate(k, true)
+    gates.set('defense', gate(k, true))
     k.post(-4, 9.205, -10, 0.172, 2.31, iron)
     k.box(-5, 4, -7.548, 18, 7.86, 12.347, olive)
     k.obstacle(-5, 4, -7.548, 18, 7.86, 12.347)
@@ -117,5 +120,5 @@ export function facilities(k: Kit, plants: Planting) {
       k.physics.cylinder(center.x, center.y, center.z, 4, 0.644)
     }
   })
-  return mixer
+  return { mixer, gates }
 }
