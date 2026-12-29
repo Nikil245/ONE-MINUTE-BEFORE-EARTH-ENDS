@@ -1,14 +1,24 @@
-# Phase 1 architecture
+# Runtime architecture
 
 ## Start and update
 
 `src/main.ts` binds the HTML controls and starts one animation loop. The renderer draws the actual city behind the title. The development-only `window.review` handle lets the browser suite set free-camera poses and read instrumented state. Vite removes the handle in production.
 
-`core/Assets.ts` starts two GLBs, eight texture maps, two font loads and a dynamic import that initializes Rapier WASM. These 13 completed jobs account for the first 70% of the loading indicator. Scene construction, batching and the first rendered frame drive the remaining milestones. Enter City becomes available after the frame. There are no runtime asset requests to third-party services.
+`core/Assets.ts` starts three GLBs, eight texture maps, two font loads and a dynamic import that initializes Rapier WASM. These 14 completed jobs account for the first 70% of the loading indicator. Scene construction, batching and the first rendered frame drive the remaining milestones. Enter City becomes available after the frame. There are no runtime asset requests to third-party services.
 
-`core/Explorer.ts` owns the title, intro, walk and free-camera modes. The eight-second fly-in samples a Catmull–Rom spline with GSAP easing and a changing field of view. Walking uses a camera-relative target velocity, exponential damping, a fixed-step accumulator and interpolated feet. Free mode leaves the player where they were. The settings dialog freezes camera input and clears held keys.
+`core/Explorer.ts` owns the title, intro, walk and free-camera modes. The eight-second fly-in samples a Catmull–Rom spline with GSAP easing and a changing field of view. The last key and skip path derive the resting eye from the same spawn, aim height, pitch and boom. During descent the idle clip is sampled backward from the final phase offset, advancing toward the reset pose. Locomotion uses a normalized camera-relative target, bounded acceleration and braking, a fixed-step accumulator and interpolated feet. Yaw follows movement at up to 12 rad/s. Aim changes alone leave the player facing in place. Free mode leaves the player where they were. The settings dialog freezes camera input and clears held keys.
 
-`core/Physics.ts` owns one Rapier world and a 1.76 m kinematic capsule. Movement uses a 60 Hz timestep with gravity, ground snap, autostep, obstacle sliding and a grounded jump. A sphere sweep limits the boom immediately, then damping extends it when clear. The capsule is invisible. Bind a future avatar to `sample(alpha)` after character review. No countdown or loop state runs in this phase.
+`core/Physics.ts` owns one Rapier world and a 1.76 m kinematic capsule. Movement uses a 60 Hz timestep with gravity, ground snap, autostep, obstacle sliding and a grounded jump. A sphere sweep limits the boom immediately, then damping extends it when clear. The 0.17 m camera sphere excludes the capsule. The controller steps up 0.27 m, snaps down 0.24 m and treats slopes through 45° as climbable. A shallow downward probe prevents intermittent stalls against large flat paving slabs. Space initiates a 147 ms anticipation before a 5.8 m/s takeoff under 17.5 m/s² gravity.
+
+## Character and motion
+
+`player/Character.ts` places one GLTFLoader scene at `physics.sample(alpha, out)` with a 9 mm sole correction for capsule clearance and the paving overlay. The asset faces +Z in bind space. A π rotation faces it north at spawn. A child Scene groups the same four skinned primitives for the directional depth pass. The character remains hidden during the title and visible through the fly-in.
+
+`player/Animation.ts` keeps ten paused actions on one Three.js mixer. Each update sets their sample times and normalized crossfade weights, then evaluates the mixer at zero extra elapsed time. This gives the physics clock control of foot contact. Speed after collision drives the shared stride phase. Left and right contacts occur at phase 0 and 0.5. The three stride lengths derive from clip duration times nominal gait speed. The jump and landing clips retain some of the gait at speed. A damped spring rotates the backpack joint with substeps capped at 1/120 s. Air transitions ignore transient curb gaps and footstep events always require ground contact.
+
+The default vertical FOV is 56° and grows to 60° at sprint speed. A 3.73 m boom points down 0.105 radians toward a target 1.476 m above the capsule foot point. Pitch stays between −1.14 and +0.34 radians. Damping constants for orbit, horizontal translation, vertical translation and boom extension are 19, 26, 13 and 8 per second. Obstruction pulls the eye in immediately. Below 0.51 m the near model is hidden to avoid seeing its interior. F2 freezes the player pose and detaches the camera. The settings dialog also suspends control updates.
+
+See [the character workshop](PHASE_2.md) for authoring and reproduction details.
 
 ## City plan
 
@@ -36,7 +46,7 @@ Keep the volumes under the two secured blocks free for future interiors. The sil
 
 ## Rendering and performance
 
-`core/Renderer.ts` applies ACES Filmic and sRGB output to a half-float color buffer. A warm key and cooler hemisphere are supplemented by an equirectangular environment. Exponential fog, procedural clouds and animated water carry depth to the horizon. High uses a depth-based 16-sample contact pass. All presets use grounding decals, PCF soft shadows and FXAA. Medium and High add reduced-resolution bloom. Shadows refresh as the camera crosses spatial cells or changes altitude band. Ocean reflections update every other frame near the coast or aloft, and every fifth frame there on Low. The low street-level inland camera reuses the last reflection.
+`core/Renderer.ts` applies ACES Filmic and sRGB output to a half-float color buffer. A warm key and cooler hemisphere are supplemented by an equirectangular environment. Exponential fog, procedural clouds and animated water carry depth to the horizon. High uses a depth-based 16-sample contact pass. All presets use grounding decals, PCF soft shadows and FXAA. Medium and High add reduced-resolution bloom. City shadows refresh as the camera crosses spatial cells or changes altitude band. Within 65 m the renderer also draws only the animated skin into a 512² orthographic depth texture aligned to the same sun. The contact pass reconstructs positions from camera depth, compares a 3 × 3 neighborhood in light space and adds two small occlusion patches from the foot bones. This keeps the moving silhouette out of the cached city map. All presets retain this pass. The contact column below refers to additional scene-wide ambient occlusion. Ocean reflections update every other frame near the coast or aloft, and every fifth frame there on Low. The low street-level inland camera reuses the last reflection.
 
 | Preset | Pixel ratio cap | Shadow atlas | Detail range setting | Contact pass | Bloom |
 | --- | ---: | ---: | ---: | --- | --- |
@@ -44,6 +54,6 @@ Keep the volumes under the two secured blocks free for future interiors. The sil
 | Medium | 1.0 | 2048 | 125 | Off | On |
 | High | 1.5 | 4096 | 190 | On | On |
 
-The longer buffer axis is also capped at 2160 pixels. Fine detail is culled relative to batch bounds and the preset range. Three.js frustum-culls batches. Draw statistics include postprocessing and, on refresh frames, the reflection pass. Repeating static geometry shares buffers and materials. On teardown, release the mixer, physics world, Web Audio context, GPU resources, passes and renderer.
+The longer buffer axis is also capped at 2160 pixels. Fine detail is culled relative to batch bounds and the preset range. Three.js frustum-culls batches. Draw statistics include postprocessing and, on refresh frames, the reflection pass. Repeating static geometry shares buffers and materials. On teardown, release the mixers, skeleton, character depth target, physics world, Web Audio context, GPU resources, passes and renderer.
 
-`core/Ambience.ts` mixes filtered surf and spray noise based on camera distance after a user gesture. `config.ts` contains control tuning and quality settings. Only preferences are stored in `t60.settings`. Private browsing falls back to in-memory state. Reserve a separate versioned save record for future player knowledge and endings.
+`core/Ambience.ts` mixes filtered surf and spray noise based on camera distance after a user gesture. Contact, launch and landing cues use short filtered samples of the same local noise buffer and the same sound toggle. `config.ts` contains control tuning and quality settings. Only preferences are stored in `t60.settings`. Private browsing falls back to in-memory state. Reserve a separate versioned save record for future player knowledge and endings.

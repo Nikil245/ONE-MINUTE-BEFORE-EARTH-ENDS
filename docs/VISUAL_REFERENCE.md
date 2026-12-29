@@ -18,7 +18,7 @@ The workspace contained one Gemini clip, `references/gemini_generated_video (1).
 
 Work in metres. Face negative Z at spawn. Keep an uninterrupted sightline through the park and the northern avenue. Use a square street grid with diagonal paths, layered borders, curb cuts and a circular promenade. Flank the bridge with slender towers, leaving low shop roofs nearest the park. Distinguish silhouettes with parapets, setbacks, pitched roofs, roof plant and antennae. Mix matte mineral surfaces, deep reflective glazing and bright fabric stripes. Use scanned tiling maps with measured repeat scales, geometry for important reveals and shared instances for small features.
 
-Use a continuous eight-second descent into a damped camera boom. Keep the camera independent of any visible avatar until the character review. Combine warm directional shadows with cool hemispheric fill, environment reflections, local contact darkening, a moving sky and atmospheric extinction. Reserve the brightest highlights for the sky, spray and water. Simulate the fountain at several scales with shaped streams, particles, surface normals and foam. Keep the world visible during the title screen. The reference footage is never sampled by the renderer.
+Use a continuous eight-second descent into a damped camera boom. Allow independent camera orbit around the idle character. Combine warm directional shadows with cool hemispheric fill, environment reflections, local contact darkening, a moving sky and atmospheric extinction. Reserve the brightest highlights for the sky, spray and water. Simulate the fountain at several scales with shaped streams, particles, surface normals and foam. Keep the world visible during the title screen. The reference footage is never sampled by the renderer.
 
 ## Browser comparison and revisions
 
@@ -27,8 +27,17 @@ I compared successive live Chrome captures against the reference montage. See th
 | Reference | First pass and revision | Remaining difference |
 | --- | --- | --- |
 | 00–02 s | Heavy fog flattened the skyline, and the first roof masked the park. Lowered and widened the opening camera, adjusted the fog and gave the ridges separate altitude shading. | The road grid stays orthogonal around a square park. Diagonal paths suggest the diamond in the footage. The game has a continuous coastline. |
-| 04–06 s | Sunlight initially missed the fountain. Adjusted sun direction, introduced cooler ambient fill and depth-based occlusion, improved foliage silhouettes and reduced the initial camera tilt. | The water jets are taller and more numerous. The warm stone and light turquoise water are prominent. The player and civilians are absent in this phase. |
+| 04–06 s | Sunlight initially missed the fountain. Adjusted sun direction, introduced cooler ambient fill and depth-based occlusion, improved foliage silhouettes and reduced the initial camera tilt. | The water jets are taller and more numerous. The warm stone and light turquoise water are prominent. Phase 1 had no visible player or civilians. |
 | 08–22 s | Added facade variation, a fire escape, wall signs, roof tanks, more detailed coupe rims, rear trim and grounded contact shadows. | The intact streets are quieter. Vehicles are parked. Windows use stylized reflections and roads lack the reference's extensive wet patches. |
 | 24–28 s | Widened the quay view to show both towers, railings, dynamic reflections and a second skyline. | This phase depicts sunset before the event. There is no impact, emergency broadcast, sky fire or chase. |
 
 The earliest browser pass also revealed excessive texture in the title lettering and misplaced silo colliders in the park. Reduced the title mask, corrected the local-to-world transform and repeated both visual and movement checks.
+
+
+## Phase 2 comparison
+
+I revisited the 4–18 second section, including closer crops of the steps, and sampled the [browser recording](recordings/phase-2-gameplay.mp4) at one frame per second, then seven frames per second around the run and jump. The reference has a relaxed upright walk, opposite arm and leg swings, a forward athletic lean at speed, high returning heels, a raised hood and a compact pack. Its white shoes separate clearly against warm stone. A human head reaches well above the nearby coupe roof. The fountain rim is around waist height and the bridge remains a visible guide between taller buildings.
+
+The [spawn view](screenshots/phase-2/01-fountain.jpg) uses a slightly wider composition than the closest reference frames. The body projects to about 43% of screen height with the feet near 87% from the top. This keeps the shoes in shot while leaving room above the head for the bridge and buildings. Raising the aim and reducing downward pitch brought the player lower in frame. The [car view](screenshots/phase-2/09-comet.jpg) shows the relative scale at the north exit.
+
+The first recording exposed a sideways orbit through the projecting fountain bowls. Two stacked cylindrical proxies now protect that camera path. The second pass also carries some leg separation into running takeoff and landing. Further passes cleaned the trouser hem, shoe seam and laces, added the wrist ribbing and made the pack and hoodie clearer in backlight. The follow camera has no step bob. The player wears a slightly bulkier hood and the reference sometimes crops more tightly during sprints. The recording stays in the intact city throughout.

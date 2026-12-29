@@ -1,6 +1,7 @@
 import './ui/style.css'
 import { Assets } from './core/Assets'
 import { Renderer } from './core/Renderer'
+import { Character } from './player/Character'
 import { Explorer } from './core/Explorer'
 import { Ambience } from './core/Ambience'
 import { preferences, quality, type Preset } from './config'
@@ -114,7 +115,8 @@ async function main() {
   k.seal()
   physics.reset()
   const camera = renderer.camera
-  const control = (explorer = new Explorer(camera, physics, renderer.gl.domElement, prefs))
+  const hero = new Character(renderer.scene, assets.protagonist, audio)
+  const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs))
   let timer = 0
   control.onMode = () => {
     hint.hidden = true
@@ -124,7 +126,7 @@ async function main() {
       hint.textContent =
         control.mode === 'free'
           ? 'Free camera   /   E ↑    Q ↓    F2  Return'
-          : 'WASD  Move   ·   Shift  Sprint   ·   Tab  Settings'
+          : 'WASD  Jog   ·   Ctrl  Walk   ·   Shift  Sprint   ·   Space  Jump   ·   Tab  Settings'
       hint.hidden = false
       timer = window.setTimeout(() => (hint.hidden = true), 3600)
     }
@@ -138,6 +140,10 @@ async function main() {
   function frame(now: number) {
     const dt = document.hidden ? 0 : Math.max(0, (now - then) / 1000)
     then = now
+    if (!manual) render(dt)
+    handle = requestAnimationFrame(frame)
+  }
+  function render(dt: number) {
     if (!modal.open) control.update(dt, k.time.value)
     k.time.value += Math.min(dt, 0.1)
     mixer.update(dt)
@@ -145,8 +151,9 @@ async function main() {
     water(prefs.preset === 'Low')
     sky.update()
     signals()
-    renderer.draw()
+    renderer.draw(hero)
     audio.update(camera.position)
+    const now = performance.now()
     frames++
     if (now - start >= 500) {
       const info = renderer.gl.info.render
@@ -156,7 +163,22 @@ async function main() {
           Math.round((1000 * frames) / (now - start)) + ' FPS',
           info.calls + ' draw calls',
           info.triangles.toLocaleString() + ' triangles',
-          'XYZ  ' +
+          hero.motion.state + '  /  ' + physics.speed.toFixed(2) + ' m/s',
+          'Clip  ' + hero.motion.active,
+          'Grounded  ' + (physics.grounded ? 'yes' : 'no'),
+          'Character  ' + hero.triangles.toLocaleString() + ' tris',
+          'Camera distance  ' +
+            (control.mode === 'walk'
+              ? control.distance
+              : camera.position.distanceTo(hero.root.position)
+            ).toFixed(2) +
+            ' m',
+          'Player  ' +
+            physics.feet
+              .toArray()
+              .map((v) => v.toFixed(2))
+              .join('  '),
+          'Camera  ' +
             camera.position
               .toArray()
               .map((v) => v.toFixed(1))
@@ -166,8 +188,8 @@ async function main() {
       start = now
       frames = 0
     }
-    handle = requestAnimationFrame(frame)
   }
+  let manual = false
   document.addEventListener('visibilitychange', () => {
     then = performance.now()
     control.clear()
@@ -184,11 +206,26 @@ async function main() {
     then = performance.now()
     control.start()
   }
-  if (import.meta.env.DEV) Object.assign(window, { review: { renderer, control, physics, k } })
+  if (import.meta.env.DEV)
+    Object.assign(window, {
+      review: {
+        renderer,
+        control,
+        physics,
+        k,
+        hero,
+        audio,
+        render,
+        pause: (value: boolean) => {
+          manual = value
+        },
+      },
+    })
   function dispose() {
     cancelAnimationFrame(handle)
     mixer.stopAllAction()
     mixer.uncacheRoot(mixer.getRoot())
+    hero.dispose()
     control.dispose()
     physics.dispose()
     renderer.dispose()

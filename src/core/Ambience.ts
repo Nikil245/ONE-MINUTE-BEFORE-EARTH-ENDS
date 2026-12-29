@@ -2,10 +2,13 @@ import type { Vector3 } from 'three'
 
 // Two bands of filtered noise for spray and distant surf. No audio until a user gesture.
 export class Ambience {
+  private noise?: AudioBuffer
+  private enabled = false
   private audio?: AudioContext
   private spray?: GainNode
   private surf?: GainNode
   enable(on: boolean) {
+    this.enabled = on
     if (!on) {
       void this.audio?.suspend()
       return
@@ -15,7 +18,11 @@ export class Ambience {
       return
     }
     const ctx = (this.audio = new AudioContext())
+    this.connect(ctx)
+  }
+  connect(ctx: BaseAudioContext) {
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate)
+    this.noise = buffer
     const samples = buffer.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
     const band = (frequency: number) => {
@@ -35,9 +42,37 @@ export class Ambience {
     this.spray = band(1870)
     this.surf = band(198)
   }
+  cue(kind: 'step' | 'land' | 'takeoff', speed: number) {
+    const ctx = this.audio
+    if (!this.enabled || !ctx || ctx.state !== 'running' || !this.noise) return
+    this.play(ctx, ctx.currentTime, kind, speed)
+  }
+  play(ctx: BaseAudioContext, t: number, kind: 'step' | 'land' | 'takeoff', speed: number) {
+    const force = kind === 'land' ? 1.45 : kind === 'takeoff' ? 0.76 : 0.46 + speed * 0.092
+    // A short low thump followed by a quieter, higher sole scuff.
+    const hit = (hz: number, level: number, delay: number, length: number) => {
+      const src = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain()
+      src.buffer = this.noise!
+      filter.type = 'bandpass'
+      filter.frequency.value = hz * (0.94 + Math.random() * 0.12)
+      filter.Q.value = 0.81
+      const at = t + delay
+      gain.gain.setValueAtTime(0.0001, at)
+      gain.gain.exponentialRampToValueAtTime(level * force, at + 0.007)
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
+      src.connect(filter).connect(gain).connect(ctx.destination)
+      src.start(at, Math.random() * 3, length)
+    }
+    hit(kind === 'land' ? 112 : 162, 1.42, 0, kind === 'land' ? 0.26 : 0.17)
+    hit(kind === 'takeoff' ? 1790 : 1140, 0.19, 0.025, 0.132)
+  }
   update(p: Vector3) {
     if (!this.audio || this.audio.state !== 'running') return
-    const t = this.audio.currentTime
+    this.levels(p, this.audio.currentTime)
+  }
+  levels(p: Vector3, t: number) {
     this.spray?.gain.setTargetAtTime(0.097 / (1 + p.lengthSq() * 0.023), t, 0.19)
     const shore = Math.max(Math.abs(p.x), Math.abs(p.z)) - 150
     this.surf?.gain.setTargetAtTime(

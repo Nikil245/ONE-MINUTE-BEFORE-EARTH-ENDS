@@ -12,6 +12,7 @@ export class Physics {
   private vertical = 0
   private previous = new T.Vector3()
   grounded = false
+  speed = 0
   feet = new T.Vector3()
   constructor() {
     this.world.timestep = cfg.step
@@ -19,6 +20,8 @@ export class Physics {
     this.character.setNormalNudgeFactor(0.002)
     this.character.enableAutostep(0.27, 0.18, false)
     this.character.enableSnapToGround(0.24)
+    this.character.setMaxSlopeClimbAngle(Math.PI / 4)
+    this.character.setMinSlopeSlideAngle(Math.PI / 3)
     this.box(0, -1, 0, 300, 2, 300)
     this.reset()
   }
@@ -37,6 +40,7 @@ export class Physics {
     this.previous.copy(this.feet)
     this.player.setTranslation(this.feet.clone().add(new T.Vector3(0, 0.88, 0)), true)
     this.vertical = 0
+    this.speed = 0
     this.grounded = false
     this.world.step()
   }
@@ -46,19 +50,21 @@ export class Physics {
     this.vertical -= cfg.gravity * cfg.step
     this.character.computeColliderMovement(this.capsule, {
       x: direction.x * cfg.step,
-      y: this.vertical * cfg.step,
+      // A small downward probe retains ground snap without pushing into flat slabs.
+      y: this.grounded && this.vertical < 0 ? -0.0002 : this.vertical * cfg.step,
       z: direction.z * cfg.step,
     })
     const move = this.character.computedMovement()
     this.grounded = this.character.computedGrounded()
     if (this.grounded && this.vertical < 0) this.vertical = 0
+    this.speed = Math.hypot(move.x, move.z) / cfg.step
     this.feet.add(move)
     this.player.setNextKinematicTranslation({ x: this.feet.x, y: this.feet.y + 0.88, z: this.feet.z })
     this.world.step()
     if (this.feet.y < -4) this.reset()
   }
-  sample(alpha: number) {
-    return this.previous.clone().lerp(this.feet, alpha)
+  sample(alpha: number, out: T.Vector3) {
+    return out.copy(this.previous).lerp(this.feet, alpha)
   }
   boom(origin: T.Vector3, direction: T.Vector3) {
     const hit = this.world.castShape(

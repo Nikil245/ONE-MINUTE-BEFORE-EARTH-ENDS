@@ -5,15 +5,19 @@ export const city = {
   ground: 0.15,
 }
 export const controls = {
-  speed: 4.8,
-  sprint: 9,
-  jump: 6.1,
+  walk: 1.8,
+  speed: 3.8,
+  sprint: 6.8,
+  acceleration: 15,
+  braking: 20,
+  jump: 5.8,
   gravity: 17.5,
   step: 1 / 60,
-  boom: 4.15,
-  target: 1.45,
-  spawn: [0, 0.21, 6.9] as const,
-  pitch: -0.081,
+  boom: 3.73,
+  fov: 56,
+  target: 1.476,
+  spawn: [0, 0.171, 6.9] as const,
+  pitch: -0.105,
 }
 export const quality = {
   Low: { ratio: 0.78, shadow: 1024, range: 85, bloom: false },

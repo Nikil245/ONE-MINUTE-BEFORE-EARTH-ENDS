@@ -4,7 +4,11 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
-Phase 1 is a playable, intact coastal city. Enter at sunset, watch the fly-in, then walk around the fountain or use free flight to inspect the waterfront. The desktop prototype has an invisible player pivot. Character production, driving, moving traffic, destruction, countdown, time-loop mechanics, NPCs and missions are scheduled for later reviews.
+Phase 2 adds a playable, animated protagonist to the intact coastal city. Enter at sunset, orbit the character near the fountain, then follow the north path toward the red coupe. Driving, NPCs, destruction, countdown and loop mechanics remain outside this build.
+
+[Watch the 26-second gameplay capture](docs/recordings/phase-2-gameplay.mp4) · [Character and animation review](docs/PHASE_2.md)
+
+[![The player at Central Park](docs/screenshots/phase-2/01-fountain.jpg)](docs/screenshots/phase-2/01-fountain.jpg)
 
 ## Run locally
 
@@ -20,12 +24,14 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | --- | --- |
 | Enter | Start from title or skip intro |
 | Space | Skip intro or jump when grounded |
-| W A S D | Move relative to the camera |
+| W A S D | Jog relative to the camera |
+| Ctrl or C + W A S D | Hold for a precision walk. Use C if your browser reserves Ctrl+W to close the tab. |
+| L | Hold while standing to look up |
 | Shift | Sprint or fly faster |
 | Mouse | Rotate. Click to recapture after Escape, or drag if pointer lock is unavailable. |
 | F2 | Toggle flight and return to the player position |
 | E or Space / Q | Ascend / descend in flight |
-| F3 | Show FPS, draw calls, triangles, camera XYZ, preset and loaded resource count |
+| F3 | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
 | R | Return to the Central Park spawn |
 | Tab | Open settings for graphics, mouse sensitivity and sound |
 
@@ -41,16 +47,21 @@ npm run preview
 
 Preview serves `dist/` at [port 4173](http://localhost:4173/). Use an HTTP server for modules and assets. The game needs no browser extension or installation. The production files exclude reference media, screenshots and QA hooks.
 
-With the dev server running, the following commands use Playwright Core and a local Chrome binary. Set `CHROME` to your browser path if it differs from `/usr/bin/google-chrome`. The default QA URL is `http://127.0.0.1:5173/`. The browser suite refreshes the gallery.
+With the dev server running, the following commands use Playwright Core and a local Chrome binary. Set `CHROME` to your browser path if it differs from `/usr/bin/google-chrome`. The default QA URL is `http://127.0.0.1:5173/`. Use `STILLS=1 npm run test:player` to refresh the Phase 2 gallery. `T60_STILLS=/tmp/city npm run test:browser` sends the wider city checks to a separate directory and preserves the Phase 1 gallery.
 
 ```sh
 npm run test:browser
+npm run test:player
+npm run profile:player
 npm run test:traverse
+npm run record:player  # Requires FFmpeg with libx264 and AAC
 ```
 
 With the production preview running, use `PREVIEW=1 T60_URL=http://127.0.0.1:4173/ npm run test:browser` for a smoke test. `npm run vehicles` regenerates the included GLBs and is only needed after editing their generator.
 
 ## Review gallery
+
+See [Phase 2](docs/PHASE_2.md) for the protagonist and movement. The following captures preserve the approved Phase 1 city.
 
 | Opening | Exploration | Districts |
 | --- | --- | --- |
@@ -65,7 +76,7 @@ With the production preview running, use `PREVIEW=1 T60_URL=http://127.0.0.1:417
 - [Frame study and visual revisions](docs/VISUAL_REFERENCE.md)
 - [Local assets, authors and licenses](docs/ASSET_LICENSES.md)
 - [Verification and measurements](docs/TESTING.md)
-- [Open Phase 1 work and future milestones](docs/DEVELOPMENT_ROADMAP.md)
+- [Open review items and future milestones](docs/DEVELOPMENT_ROADMAP.md)
 - [Contributor instructions](AGENTS.md)
 
 The runtime uses Three.js 0.180.0, Rapier 0.20.0, GSAP 3.15.1 and local Fontsource packages for Manrope and Barlow Condensed. Vite 7.3.8, TypeScript 5.9.3 in strict mode, Three.js type definitions and Playwright Core 1.66.1 support development. The lockfile records exact versions.

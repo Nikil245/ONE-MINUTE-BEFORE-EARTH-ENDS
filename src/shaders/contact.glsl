@@ -3,7 +3,31 @@ uniform sampler2D zBuffer;
 uniform vec2 scale;
 uniform vec2 clipRange;
 uniform float quality;
+uniform bool player;
+uniform sampler2D playerDepth;
+uniform mat4 viewToSun;
+uniform mat4 viewToWorld;
+uniform vec3 leftFoot;
+uniform vec3 rightFoot;
 varying vec2 vUv;
+
+float contact(vec3 d){
+  d.y*=2.1;
+  return exp(-dot(d,d)*49.)*smoothstep(-.047,.014,-d.y);
+}
+float playerShadow(vec3 viewPos,vec3 normal){
+  vec3 sunPos=(viewToSun*vec4(viewPos,1.)).xyz*.5+.5;
+  if(any(lessThan(sunPos,vec3(0.))) || any(greaterThan(sunPos,vec3(1.)))) return 1.;
+  vec3 world=(viewToWorld*vec4(viewPos,1.)).xyz;
+  float occ=contact(world-leftFoot)+contact(world-rightFoot);
+  float blocked=0.;
+  for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+    float z=texture2D(playerDepth,sunPos.xy+vec2(float(i),float(j))/435.).r;
+    blocked+=smoothstep(.0027,.009,sunPos.z-z);
+  }
+  float facing=dot(normal,-normalize(vec3(viewToSun[0].z,viewToSun[1].z,viewToSun[2].z)));
+  return exp(-occ*.94-blocked*.105*smoothstep(-.07,.32,facing));
+}
 vec3 viewPosition(vec2 uv){
   float z=texture2D(zBuffer,uv).r;
   float linearDepth=clipRange.x*clipRange.y/(clipRange.y-z*(clipRange.y-clipRange.x));
@@ -30,6 +54,7 @@ void main(){
     shadow*=1.-smoothstep(105.,185.,-p.z);
   }
   color*=exp(-shadow*.244);
+  if(player) color*=playerShadow(p,n);
   vec2 uv=vUv-.5;
   color*=1.035-.49*dot(uv,uv);
   color+=min(.012,dot(color,vec3(.007)))*(noise-.5);

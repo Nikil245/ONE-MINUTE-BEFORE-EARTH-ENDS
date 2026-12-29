@@ -10,6 +10,9 @@
     "preview": "vite preview",
     "vehicles": "node scripts/vehicles.mjs",
     "test:browser": "node scripts/inspect.mjs",
+    "test:player": "node scripts/phase2.mjs",
+    "profile:player": "node scripts/profile.mjs",
+    "record:player": "node scripts/record.mjs",
     "test:traverse": "node scripts/traverse.mjs"
   },
   "dependencies": {

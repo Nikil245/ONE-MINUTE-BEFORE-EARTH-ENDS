@@ -31,3 +31,22 @@ Vite copies font binaries into hashed local build assets. No font CDN is used.
 ## Runtime software
 
 The npm lockfile pins library versions. [Three.js and its addons](https://github.com/mrdoob/three.js) use MIT and [Rapier](https://github.com/dimforge/rapier.js) uses Apache 2.0. Copies are in `public/licenses/three.txt` and `public/licenses/Apache-2.0.txt`. [GSAP](https://gsap.com/standard-license/) ships under its own standard license. Preserve package notices and review the applicable terms before distribution.
+
+## Phase 2 character
+
+Both inputs came directly from Grab3D. The [Grab3D license](https://grab3d.com/license/) identifies its models as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), permitting modification and commercial reuse without mandatory credit. Preserve this provenance for future edits. No Mixamo assets or commercial game files are used.
+
+| Source and author | Original file | Included work in `public/models/characters/meridian.glb` |
+| --- | --- | --- |
+| [Man Base Mesh, Grab3D](https://grab3d.com/models/characters/man-base-character/) | [Rigged GLB](https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb) | Adapted adult head, face, hair, ears, neck, skin and hair textures. CC0. |
+| [Hoodie Teen, Grab3D](https://grab3d.com/models/characters/hoodie-teen/) | [Rigged GLB](https://grab3d.com/dl/hoodie-teen-rigged/hoodie-teen-rigged.glb) | Reshaped clothed body, hands, footwear, hood and bag, normal and color maps, transferred skin influences and partial walk/run arm motion. CC0. |
+
+The runtime uses one locally built derivative. The model's 23-joint hierarchy, fitted proportions, dye masks, custom tailoring, bag spring and clip authoring code are in this project. The exporter samples source shoulder and elbow rotations for WALK, RUN and SPRINT. All root and leg paths, contact timing, blending, idle, turns, jump, flight, landing and upward gaze are authored here. The footstep, takeoff and landing effects are original Web Audio synthesis. No third-party audio samples or music are embedded. These additions follow the same project-original terms described above.
+
+The workshop uses the downloads named `man.glb` and `outfit.glb` in a separate input folder. Their SHA-256 digests are recorded below for repeatable builds.
+
+```text
+3038f56e1225d0ef9692189ed19ff688f1424e669281148a4cc6995fed568496  man.glb
+19a4e86810479ce1586b8447b97f8de2186341534795b22305e904c70e2527f9  outfit.glb
+a26ae9c0769df35b03943509e9a481965f6f8d0749563de28b8aa1ff33551128  public/models/characters/meridian.glb
+```

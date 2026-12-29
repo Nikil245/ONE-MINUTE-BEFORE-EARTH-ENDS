@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
 const url = process.env.T60_URL || 'http://127.0.0.1:5173/'
-const dir = 'docs/screenshots'
+const dir = process.env.T60_STILLS
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: true,
@@ -25,6 +25,7 @@ page.on('requestfailed', (r) => errors.push(r.url() + ': ' + r.failure()?.errorT
 const key = (name) => page.keyboard.press(name)
 const wait = (t) => page.waitForTimeout(t)
 const snapshot = async (name) => {
+  if (!dir) return
   await page.screenshot({ path: dir + '/' + name + '.jpg', quality: 95 })
 }
 const state = () =>
@@ -73,7 +74,7 @@ async function pose(eye, target) {
   await wait(355)
 }
 try {
-  await mkdir(dir, { recursive: true })
+  if (dir) await mkdir(dir, { recursive: true })
   await page.goto(url)
   await page.waitForSelector('#enter:visible')
   console.log(
@@ -135,12 +136,12 @@ try {
     }
     await key('F3')
     await wait(700)
-    assert.match(await page.locator('#debug').textContent(), /13 resources loaded/)
+    assert.match(await page.locator('#debug').textContent(), /14 resources loaded/)
     await key('F3')
     await hold('w', 1200)
     let pos = await state()
     assert.ok(pos.feet[2] > 3.5 && pos.feet[2] < 3.87, 'Fountain must stop motion')
-    await hold('d', 950)
+    await hold('d', 1280)
     pos = await state()
     assert.ok(pos.feet[0] > 3.5, 'Fountain must allow lateral movement')
     await key('r')
@@ -151,13 +152,13 @@ try {
     await wait(600)
     assert.ok((await state()).grounded)
     await page.keyboard.down('Shift')
-    await hold('s', 740)
+    await hold('s', 1240)
     await page.keyboard.up('Shift')
     pos = await state()
     assert.ok(pos.feet[2] > 11, 'Sprint')
     await key('r')
     await wait(130)
-    await hold('a', 485)
+    await hold('a', 720)
     assert.ok((await state()).feet[0] < -1.65)
     await key('r')
     await wait(225)
@@ -201,7 +202,7 @@ try {
       Math.abs(fixed.after90 - 14.1) < 0.15 &&
         Math.abs(fixed.wall - 3.69) < 0.14 &&
         fixed.near < 2 &&
-        fixed.clear > 4,
+        fixed.clear > 3.7,
     )
     for (const [name, eye, target] of [
       ['street-level', [4.62, 1.47, -17.99], [-0.19, 1.01, -22.18]],

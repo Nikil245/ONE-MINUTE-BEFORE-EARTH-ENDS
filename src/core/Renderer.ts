@@ -8,8 +8,14 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import contact from '../shaders/contact.glsl?raw'
 import { quality, type Preset } from '../config'
 import { sunDirection } from '../world/Horizon'
+import type { Character } from '../player/Character'
 
 export class Renderer {
+  private caster = new T.OrthographicCamera(-1.5, 1.5, 1.5, -1.5, 0.05, 8)
+  private depth = new T.MeshDepthMaterial({ side: T.DoubleSide })
+  private shadow = new T.WebGLRenderTarget(512, 512, { depthTexture: new T.DepthTexture(512, 512) })
+  private aim = new T.Vector3()
+  private focus = new T.Vector3()
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(52, 1, 0.065, 1350)
   gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
@@ -25,6 +31,12 @@ export class Renderer {
       tDiffuse: { value: null },
       zBuffer: { value: null },
       quality: { value: 1 },
+      player: { value: false },
+      playerDepth: { value: null },
+      viewToSun: { value: new T.Matrix4() },
+      viewToWorld: { value: null },
+      leftFoot: { value: new T.Vector3() },
+      rightFoot: { value: new T.Vector3() },
       scale: { value: new T.Vector2() },
       clipRange: { value: new T.Vector2(this.camera.near, this.camera.far) },
     },
@@ -37,6 +49,9 @@ export class Renderer {
   private anchor = new T.Vector3(999, 999, 999)
   private preset: Preset = 'High'
   constructor(preset: Preset) {
+    this.contact.uniforms.playerDepth.value = this.shadow.depthTexture
+    this.contact.uniforms.viewToWorld.value = this.camera.matrixWorld
+    this.depth.colorWrite = false
     this.gl.outputColorSpace = T.SRGBColorSpace
     this.gl.toneMapping = T.ACESFilmicToneMapping
     this.gl.toneMappingExposure = 1.01
@@ -84,10 +99,30 @@ export class Renderer {
     this.bloom.setSize(Math.round(width * ratio * 0.5), Math.round(height * ratio * 0.5))
     this.aa.uniforms.resolution.value.set(1 / (width * ratio), 1 / (height * ratio))
   }
-  draw() {
+  // A tight, live shadow map for the skinned meshes only. Re-rendering
+  // the full 108 m city shadow volume at every heel strike is unnecessary.
+  private castPlayer(hero: Character) {
+    const uniforms = this.contact.uniforms
+    const c = this.caster
+    this.aim.copy(hero.root.position)
+    this.aim.y += 0.92
+    c.position.copy(this.aim).addScaledVector(sunDirection, 3)
+    c.lookAt(this.aim)
+    hero.actor.overrideMaterial = this.depth
+    this.gl.setRenderTarget(this.shadow)
+    this.gl.render(hero.actor, c)
+    this.gl.setRenderTarget(null)
+    hero.actor.overrideMaterial = null
+    uniforms.viewToSun.value
+      .multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)
+      .multiply(this.camera.matrixWorld)
+    uniforms.leftFoot.value.set(0, -0.091, 0.057).applyMatrix4(hero.left.matrixWorld)
+    uniforms.rightFoot.value.set(0, -0.091, 0.057).applyMatrix4(hero.right.matrixWorld)
+  }
+  draw(hero?: Character) {
     const p = this.camera.position
     const aerial = p.y > 14
-    const focus = new T.Vector3(
+    const focus = this.focus.set(
       aerial ? Math.round(p.x / 55) * 55 : Math.round(p.x / 17) * 17,
       aerial ? 25 : 4,
       aerial ? Math.round(p.z / 55) * 55 - 46 : Math.round(p.z / 17) * 17 - 7,
@@ -103,6 +138,10 @@ export class Renderer {
       this.gl.shadowMap.needsUpdate = true
     }
     this.gl.info.reset()
+    this.camera.updateMatrixWorld()
+    const visible = hero?.root.visible && hero.root.position.distanceToSquared(p) < 65 * 65
+    this.contact.uniforms.player.value = !!visible
+    if (visible) this.castPlayer(hero)
     const proj = this.camera.projectionMatrix.elements
     this.contact.uniforms.scale.value.set(1 / proj[0], 1 / proj[5])
     this.contact.uniforms.zBuffer.value = this.composer.readBuffer.depthTexture
@@ -124,6 +163,8 @@ export class Renderer {
     })
     for (const r of resources) r.dispose()
     this.scene.environment?.dispose()
+    this.depth.dispose()
+    this.shadow.dispose()
     this.sun.shadow.dispose()
     this.composer.passes.forEach((p) => p.dispose())
     this.composer.dispose()

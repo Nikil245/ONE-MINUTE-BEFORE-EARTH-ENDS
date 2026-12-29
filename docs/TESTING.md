@@ -1,3 +1,57 @@
+# Phase 2 verification
+
+[Review the protagonist and controls](PHASE_2.md) · [Watch gameplay](recordings/phase-2-gameplay.mp4)
+
+## Checks
+
+- `npm run typecheck` and `npm run build` passed. Vite built the production package in 1.21 s after type checking. `dist/` occupied about 16 MiB. The GLB in the build matched the source file byte for byte.
+- Khronos glTF Validator 2.0.0-dev.3.10 reported zero errors and zero warnings. The exported skin has 23 joints, four primitives and 48,913 triangles. The measured min-to-max height of skinned vertices during idle was 1.776 m.
+- `npm run test:browser` passed on the Vite dev server and in production smoke mode with `PREVIEW=1 T60_URL=http://127.0.0.1:4173/`. Console warnings, page errors and failed resources were empty. Production omitted the review handle. The ready button appeared around 1.23 s in dev and 1.13 s in preview. Fourteen load jobs include eight texture maps, three GLBs, two font jobs and physics.
+- Playwright tested Enter City, all eight seconds of the introduction, Space and Enter skips, movement in all four directions, sprint, jump, F2, mouse orbit, F3, reset, settings, sensitivity persistence, sound and all three graphics presets. A separate in-game sound check confirmed that toggling off suspended the AudioContext and toggling on resumed it.
+- `npm run test:player` exercised all ten states, including both quick turns and L. The idle character kept its heading during an orbit. On the automated route there were 68 ground step events, zero airborne step events and zero extra events during the blocked and stationary interval at the basin. All three scripted jumps emitted takeoff and landing events.
+- The following fixed-input trials use different render-update intervals with the same 60 Hz Rapier step. The multi-turn route endpoints agreed within 2 cm. The jump peaked about 0.91 m above its starting height and landed in every trial.
+
+| Simulated updates/s | Walk m/s | Jog m/s | Sprint m/s | Diagonal walk m/s | Jump rise m |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 | 1.795 | 3.801 | 6.800 | 1.800 | 0.913 |
+| 60 | 1.795 | 3.801 | 6.800 | 1.800 | 0.913 |
+| 144 | 1.795 | 3.801 | 6.800 | 1.800 | 0.913 |
+
+The basin stopped forward travel at Z 3.695 m. The character could move laterally around it, slide along the rotated bench, step from street to pavement, and stop against the coupe, a tree trunk and a building. The camera retracted from 3.73 m to 1.38 m at a facade and recovered to 3.24 m after 17 frames and 3.73 m after another 55. At the inner fountain test the boom contracted to 1.32 m before entering the spray. At spawn the camera settled at Y 2.038 m in world coordinates and projected a 1.78 m height to 43.2% of the screen.
+
+## Performance
+
+The local Chrome 158 headless WebGL2 path used ANGLE OpenGL on a GeForce RTX 3050 Laptop GPU, 1440 × 900, device scale 1. The standard animation frame clock ran at 60 Hz. Each park preset was sampled for 2.5 seconds. Counts are the final frame of each sample, including postprocessing. They can spike when reflections and static shadows refresh.
+
+| View | FPS | 95th percentile frame interval | Calls | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Intro, High | 60.0 | 16.8 ms | 255 | 1,285,262 |
+| Park, High | 60.0 | 16.7 ms | 235 | 1,243,046 |
+| Park, Medium | 60.0 | 16.7 ms | 228 | 1,184,406 |
+| Park, Low | 60.0 | 16.7 ms | 210 | 1,133,955 |
+| Downtown, High | 60.0 | 16.7 ms | 159 | 983,936 |
+| Waterfront, High | 60.0 | 16.7 ms | 111 | 790,529 |
+
+`npm run profile:player` alternated the same park view with the character hidden and with the running rig and dynamic shadows enabled. The camera and city stayed fixed. After 60 warmup frames it sampled 120 frames per condition. CPU time covers JavaScript submission and animation. GPU time comes from WebGL2 disjoint timer queries, with no disjoint event reported. CPU and GPU can overlap.
+
+| High, Central Park | CPU mean | GPU mean | Calls | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Character hidden | 0.948 ms | 3.160 ms | 227 | 1,145,220 |
+| Animated character and shadow | 1.223 ms | 3.429 ms | 235 | 1,243,046 |
+| Added | 0.275 ms | 0.270 ms | 8 | 97,826 |
+
+The animation controller alone averaged 0.046 ms within the enabled sample. Two passes each draw the same four skinned primitives. The geometry in the player file is counted once in F3's character row. Full renderer counters include both passes.
+
+An additional headless run with Chrome flags `--disable-frame-rate-limit --disable-gpu-vsync` averaged 208, 224 and 226 animation callbacks/s over three consecutive three-second samples at High, first stationary then orbiting twice. The 95th percentile intervals were 14.6, 14.2 and 13.5 ms. Three.js counters stayed at 134 geometries, 42 textures and 40 programs. This short uncapped throughput check cannot establish sustained 144 Hz display performance. Power, browser, monitor and driver settings matter.
+
+## Capture and scope
+
+`STILLS=1 npm run test:player` saved 12 views at 1600 × 900. `npm run record:player` wrote a 26 s, 1280 × 720, 60 fps H.264 recording with mono 48 kHz AAC. The capture clock is deterministic. I inspected decoded frames across the full video and closer gait samples against the 4–18 s reference section. The revised path stayed clear of the fountain bowl. See [the comparison](VISUAL_REFERENCE.md#phase-2-comparison) and [remaining limits](PHASE_2.md#remaining-limits).
+
+These results cover one machine and browser. The floor and curb tests do not exhaustively cover slopes, every facade or every prop. Speaker balance, integrated GPUs and long-session memory behavior remain open.
+
+---
+
 # Phase 1 verification
 
 ## Test system
