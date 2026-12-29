@@ -1,0 +1,49 @@
+# Phase 1 architecture
+
+## Start and update
+
+`src/main.ts` binds the HTML controls and starts one animation loop. The renderer draws the actual city behind the title. The development-only `window.review` handle lets the browser suite set free-camera poses and read instrumented state. Vite removes the handle in production.
+
+`core/Assets.ts` starts two GLBs, eight texture maps, two font loads and a dynamic import that initializes Rapier WASM. These 13 completed jobs account for the first 70% of the loading indicator. Scene construction, batching and the first rendered frame drive the remaining milestones. Enter City becomes available after the frame. There are no runtime asset requests to third-party services.
+
+`core/Explorer.ts` owns the title, intro, walk and free-camera modes. The eight-second fly-in samples a Catmull–Rom spline with GSAP easing and a changing field of view. Walking uses a camera-relative target velocity, exponential damping, a fixed-step accumulator and interpolated feet. Free mode leaves the player where they were. The settings dialog freezes camera input and clears held keys.
+
+`core/Physics.ts` owns one Rapier world and a 1.76 m kinematic capsule. Movement uses a 60 Hz timestep with gravity, ground snap, autostep, obstacle sliding and a grounded jump. A sphere sweep limits the boom immediately, then damping extends it when clear. The capsule is invisible. Bind a future avatar to `sample(alpha)` after character review. No countdown or loop state runs in this phase.
+
+## City plan
+
+Each unit represents one metre. Y is up, negative Z faces the bridge, and X increases east. Walkable land extends roughly 150 m each way from the fountain. Streets lie on a 52 m pitch, with a 12 m carriageway between 40 m parcels. Bridge Avenue divides two northern parcels. The bridge extends beyond the nominal footprint.
+
+| Landmark | Approximate X, Z in metres |
+| --- | --- |
+| Fountain and starting walk | 0, 0 and 0, 6.9 |
+| Comet coupe | 0, −21.62 |
+| Downtown shopfronts and towers | 0, −40 to −120 |
+| Meridian research site | 104, −52 |
+| Coastal Defense compound | −104, −52 |
+| Residential streets | Around ±104, 52 to 104 |
+| North promenade and bridge entry | 0, −150 |
+
+Keep the volumes under the two secured blocks free for future interiors. The silo covers, shutters, badge reader, security gate and radar are exterior scenery. The far skyline and mountains form a backdrop.
+
+## World construction
+
+- `world/Kit.ts` composes nested transforms, collects seeded placements, rasterizes a sign atlas and uploads geometry and instance colors. Keep new colliders in the same coordinate system as their meshes. `obstacle()` applies the local frame. Use `at()` before passing local coordinates directly to Rapier.
+- `world/Surfaces.ts` projects tiling maps in world units. `Roads.ts` handles parcels, parking, junctions, traffic lights and street furniture. `Architecture.ts` builds modular facades, glazing, awnings, signs, roof details, porches and shopfronts.
+- `world/Park.ts`, `Planting.ts` and `Fountain.ts` create the park, vegetation, lathed masonry, merged parabolic jets, animated water and spray. `Facilities.ts` builds the secured sites and uses an AnimationMixer for the radar sweep.
+- `world/Horizon.ts` builds the harbor, suspension bridge, piers, ridges, distant skyline, sky dome and environmental lighting. The sky's alarm uniform stays at zero until the destruction phase.
+- `scripts/vehicles.mjs` generates GLBs offline. GLTFLoader reads them locally. Parts are instanced by material. The wheel detail group drops out beyond nearby tiles.
+
+## Rendering and performance
+
+`core/Renderer.ts` applies ACES Filmic and sRGB output to a half-float color buffer. A warm key and cooler hemisphere are supplemented by an equirectangular environment. Exponential fog, procedural clouds and animated water carry depth to the horizon. High uses a depth-based 16-sample contact pass. All presets use grounding decals, PCF soft shadows and FXAA. Medium and High add reduced-resolution bloom. Shadows refresh as the camera crosses spatial cells or changes altitude band. Ocean reflections update every other frame near the coast or aloft, and every fifth frame there on Low. The low street-level inland camera reuses the last reflection.
+
+| Preset | Pixel ratio cap | Shadow atlas | Detail range setting | Contact pass | Bloom |
+| --- | ---: | ---: | ---: | --- | --- |
+| Low | 0.78 | 1024 | 85 | Off | Off |
+| Medium | 1.0 | 2048 | 125 | Off | On |
+| High | 1.5 | 4096 | 190 | On | On |
+
+The longer buffer axis is also capped at 2160 pixels. Fine detail is culled relative to batch bounds and the preset range. Three.js frustum-culls batches. Draw statistics include postprocessing and, on refresh frames, the reflection pass. Repeating static geometry shares buffers and materials. On teardown, release the mixer, physics world, Web Audio context, GPU resources, passes and renderer.
+
+`core/Ambience.ts` mixes filtered surf and spray noise based on camera distance after a user gesture. `config.ts` contains control tuning and quality settings. Only preferences are stored in `t60.settings`. Private browsing falls back to in-memory state. Reserve a separate versioned save record for future player knowledge and endings.

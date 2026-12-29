@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#111418" />
+    <title>T−60 • One Minute. Infinite Possibilities.</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141314'/%3E%3Cpath fill='%23ffc24a' d='M4 4H28V10H19V28H13V10H4Z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main id="title">
+      <section id="hero">
+        <div class="genre">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M14 4a14.5 14.5 0 1 0 8 0M12 1h12M18 1v5m10 1 3-3M18 10v9l6 3" />
+            <path d="M3 15H0m4 6H1m6 6H4" />
+          </svg>
+          Time Loop Survival
+        </div>
+        <h1 aria-label="T−60">
+          <svg viewBox="0 0 418 176" role="img" aria-hidden="true">
+            <defs>
+              <filter id="wear">
+                <feTurbulence type="fractalNoise" baseFrequency=".34" numOctaves="3" seed="7" />
+                <feColorMatrix type="saturate" values="0" />
+                <feComponentTransfer>
+                  <feFuncR type="linear" slope="12" intercept="-1.10" />
+                  <feFuncG type="linear" slope="12" intercept="-1.10" />
+                  <feFuncB type="linear" slope="12" intercept="-1.10" />
+                  <feFuncA type="linear" slope="2" intercept="0.7" />
+                </feComponentTransfer>
+              </filter>
+              <mask id="worn"><path fill="white" d="M0 0H418V176H0Z" filter="url(#wear)" /></mask>
+            </defs>
+            <g fill="currentColor" fill-rule="evenodd" mask="url(#worn)">
+              <path d="M0 3H115V40H79V173H36V40H0Z" />
+              <path fill="#ffbd4a" d="M99 79H164V108H99Z" />
+              <path
+                d="M290 56H249V48Q249 34 234 34Q218 34 218 51V76Q228 65 251 65Q292 65 292 108V128Q292 176 234 176Q176 176 176 126V52Q176 0 234 0Q290 0 290 47ZM218 110V127Q218 142 234 142Q250 142 250 127V111Q250 97 234 97Q218 97 218 110Z"
+              />
+              <path
+                d="M302 51Q302 0 360 0Q418 0 418 51V125Q418 176 360 176Q302 176 302 125ZM344 51V125Q344 141 360 141Q376 141 376 125V51Q376 35 360 35Q344 35 344 51Z"
+              />
+            </g>
+          </svg>
+        </h1>
+        <p>One Minute.<br />Infinite Possibilities.</p>
+        <div class="action">
+          <div id="loader" role="status">
+            <div><span id="stage">Loading assets</span><span id="percent">0%</span></div>
+            <progress max="100" value="0"></progress>
+          </div>
+          <button id="enter" hidden>
+            Enter City <svg viewBox="0 0 28 20"><path d="M1 10h24M16 1l9 9-9 9" /></svg>
+          </button>
+        </div>
+      </section>
+      <footer>
+        <button id="settings">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="m10 2-.7 2.4-2.4 1.4-2.5-.6-2 3.6L4 10.5v3l-1.6 1.8 2 3.5 2.5-.6 2.4 1.4.7 2.4h4l.7-2.4 2.4-1.4 2.5.6 2-3.5-1.6-1.8v-3l1.6-1.7-2-3.6-2.5.6-2.4-1.4L14 2Z"
+            />
+            <circle cx="12" cy="12" r="3.5" /></svg
+          >Settings
+        </button>
+        <button id="audio">
+          <svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3ZM16 8q4 4 0 8m3-11q7 7 0 14" /></svg
+          ><span>Sound on</span>
+        </button>
+      </footer>
+    </main>
+    <div id="skip" hidden><kbd>Space</kbd> Skip intro</div>
+    <div id="hint" hidden></div>
+    <pre id="debug" hidden></pre>
+    <dialog>
+      <form method="dialog">
+        <header>
+          <h2>Settings</h2>
+          <button aria-label="Close settings" class="close">×</button>
+        </header>
+        <label
+          >Graphics
+          <select>
+            <option>Low</option>
+            <option>Medium</option>
+            <option>High</option>
+          </select></label
+        >
+        <label
+          >Mouse sensitivity <input type="range" min=".2" max="2" step=".1" aria-label="Mouse sensitivity"
+        /></label>
+        <label>Sound <input id="sound" type="checkbox" /></label>
+        <h3>Exploration</h3>
+        <dl>
+          <dt>Move · Sprint · Jump</dt>
+          <dd>WASD · Shift · Space</dd>
+          <dt>Look around</dt>
+          <dd>Mouse or drag</dd>
+          <dt>Free camera · Rise · Descend</dt>
+          <dd>F2 · E · Q</dd>
+          <dt>Performance · Return to park</dt>
+          <dd>F3 · R</dd>
+          <dt>Settings</dt>
+          <dd>Tab</dd>
+        </dl>
+        <button class="done">Done</button>
+      </form>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

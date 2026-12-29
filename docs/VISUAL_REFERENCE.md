@@ -1,0 +1,34 @@
+# T−60 • Art direction
+
+## Source and inspection
+
+The workspace contained one Gemini clip, `references/gemini_generated_video (1).mp4`. The requested `gameplay-reference.mp4` is a relative symlink to that original. FFprobe reports 30.04 seconds, H.264, 1280 × 720 at 24 fps. I extracted and visually inspected the fifteen JPEGs under `references/frames`, from t00s through t28s at even seconds. I also inspected the opening, descent, spawn, crossing and waterfront at full frame. The clip and frames are for comparison only.
+
+## What to carry into the scene
+
+- **00–02 s** • A high, oblique approach looks down a boulevard. The tips of the park, fountain, crossing, car, double tower bridge and distant shore form one axis. The park reads as a diamond with radial walks. Small, brightly awned corner stores give way to medium masonry blocks then slim towers with setbacks, rooftop poles and diagonal bracing. Water glints especially on the right. Rounded mountains fade from ochre into luminous haze.
+- **04–06 s** • At shoulder height the view stays level with the bridge near center. A roughly adult-proportioned man in a mustard hooded jacket, black pack, dark trousers and white sneakers fills about half the height, initially seen from behind a few metres away. In front are a pale octagonal stepped basin with turquoise water, thin outward jets, slatted benches, black lanterns, rounded deciduous crowns with visible branching, topiary cones, planted low hedges and warm staggered tiles. Sun from ahead/right rakes across the paving, leaving long soft-edged shadows toward the viewer. Keep gaps between trunks along the view axis.
+- **08–12 s** • A short stone gateway reveals a glossy red mid-engine coupe broadside. Billboards turn red. The view tilts skyward to show a molten fractured sphere, debris, a rolling black plume and ballistic fragments with incandescent trails. Peach undersides and gold rims on the clouds deepen to orange and violet. Save this transition for Phase 5.
+- **14–16 s** • Thick crosswalk stripes, reflective patches, double yellows, inset windows, fire escapes, poles and overhead lights establish scale. The carriageway reads as several car widths, with space for turning. The coupe has a very low roof, dark glazing, side intake, silver spokes and broad rear haunches.
+- **18–22 s** • The chase camera floats close behind paired circular taillights, exhausts and a dark diffuser. The road stays central. Flanking traffic and streetlamps create parallax without obscuring the horizon.
+- **24–28 s** • Explosions throw masonry outward. Sharp yellow cores sit inside orange flame and dense smoke. Near the quay, a low rail with stone posts gives a clear view of water and a second hazy skyline. The shot returns to standing height.
+- The white time display sits at top center and goes red in the last shot. A translucent objective panel is top left, circular map bottom left, small contextual controls right. The timer and geography jump between shots. Use a continuous, traversable plan and defer gameplay HUD and destruction.
+
+## Real-time translation
+
+Work in metres. Face negative Z at spawn. Keep an uninterrupted sightline through the park and the northern avenue. Use a square street grid with diagonal paths, layered borders, curb cuts and a circular promenade. Flank the bridge with slender towers, leaving low shop roofs nearest the park. Distinguish silhouettes with parapets, setbacks, pitched roofs, roof plant and antennae. Mix matte mineral surfaces, deep reflective glazing and bright fabric stripes. Use scanned tiling maps with measured repeat scales, geometry for important reveals and shared instances for small features.
+
+Use a continuous eight-second descent into a damped camera boom. Keep the camera independent of any visible avatar until the character review. Combine warm directional shadows with cool hemispheric fill, environment reflections, local contact darkening, a moving sky and atmospheric extinction. Reserve the brightest highlights for the sky, spray and water. Simulate the fountain at several scales with shaped streams, particles, surface normals and foam. Keep the world visible during the title screen. The reference footage is never sampled by the renderer.
+
+## Browser comparison and revisions
+
+I compared successive live Chrome captures against the reference montage. See the [review gallery](../README.md#review-gallery).
+
+| Reference | First pass and revision | Remaining difference |
+| --- | --- | --- |
+| 00–02 s | Heavy fog flattened the skyline, and the first roof masked the park. Lowered and widened the opening camera, adjusted the fog and gave the ridges separate altitude shading. | The road grid stays orthogonal around a square park. Diagonal paths suggest the diamond in the footage. The game has a continuous coastline. |
+| 04–06 s | Sunlight initially missed the fountain. Adjusted sun direction, introduced cooler ambient fill and depth-based occlusion, improved foliage silhouettes and reduced the initial camera tilt. | The water jets are taller and more numerous. The warm stone and light turquoise water are prominent. The player and civilians are absent in this phase. |
+| 08–22 s | Added facade variation, a fire escape, wall signs, roof tanks, more detailed coupe rims, rear trim and grounded contact shadows. | The intact streets are quieter. Vehicles are parked. Windows use stylized reflections and roads lack the reference's extensive wet patches. |
+| 24–28 s | Widened the quay view to show both towers, railings, dynamic reflections and a second skyline. | This phase depicts sunset before the event. There is no impact, emergency broadcast, sky fire or chase. |
+
+The earliest browser pass also revealed excessive texture in the title lettering and misplaced silo colliders in the park. Reduced the title mask, corrected the local-to-world transform and repeated both visual and movement checks.

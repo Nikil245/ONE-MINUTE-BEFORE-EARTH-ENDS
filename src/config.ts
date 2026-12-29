@@ -1,0 +1,45 @@
+export const city = {
+  roads: [-130, -78, -26, 26, 78, 130],
+  blocks: [-104, -52, 0, 52, 104],
+  coast: 150,
+  ground: 0.15,
+}
+export const controls = {
+  speed: 4.8,
+  sprint: 9,
+  jump: 6.1,
+  gravity: 17.5,
+  step: 1 / 60,
+  boom: 4.15,
+  target: 1.45,
+  spawn: [0, 0.21, 6.9] as const,
+  pitch: -0.081,
+}
+export const quality = {
+  Low: { ratio: 0.78, shadow: 1024, range: 85, bloom: false },
+  Medium: { ratio: 1, shadow: 2048, range: 125, bloom: true },
+  High: { ratio: 1.5, shadow: 4096, range: 190, bloom: true },
+}
+export type Preset = keyof typeof quality
+export interface Preferences {
+  preset: Preset
+  sensitivity: number
+  sound: boolean
+}
+export function preferences(): Preferences {
+  const defaults: Preferences = { preset: 'High', sensitivity: 1, sound: true }
+  try {
+    const p = JSON.parse(localStorage.getItem('t60.settings') || 'null')
+    if (
+      p &&
+      Object.hasOwn(quality, p.preset) &&
+      p.sensitivity >= 0.2 &&
+      p.sensitivity <= 2 &&
+      typeof p.sound === 'boolean'
+    )
+      return p
+  } catch {
+    /* Storage may be disabled. */
+  }
+  return defaults
+}

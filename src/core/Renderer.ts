@@ -1,0 +1,133 @@
+import * as T from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
+import contact from '../shaders/contact.glsl?raw'
+import { quality, type Preset } from '../config'
+import { sunDirection } from '../world/Horizon'
+
+export class Renderer {
+  scene = new T.Scene()
+  camera = new T.PerspectiveCamera(52, 1, 0.065, 1350)
+  gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
+  private composer = new EffectComposer(
+    this.gl,
+    new T.WebGLRenderTarget(1, 1, {
+      type: T.HalfFloatType,
+      depthTexture: new T.DepthTexture(1, 1),
+    }),
+  )
+  private contact = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      zBuffer: { value: null },
+      quality: { value: 1 },
+      scale: { value: new T.Vector2() },
+      clipRange: { value: new T.Vector2(this.camera.near, this.camera.far) },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv;gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: contact,
+  })
+  private bloom = new UnrealBloomPass(new T.Vector2(256, 144), 0.192, 0.61, 0.88)
+  private aa = new ShaderPass(FXAAShader)
+  private sun = new T.DirectionalLight(0xffce85, 5.26)
+  private anchor = new T.Vector3(999, 999, 999)
+  private preset: Preset = 'High'
+  constructor(preset: Preset) {
+    this.gl.outputColorSpace = T.SRGBColorSpace
+    this.gl.toneMapping = T.ACESFilmicToneMapping
+    this.gl.toneMappingExposure = 1.01
+    this.gl.shadowMap.enabled = true
+    this.gl.shadowMap.type = T.PCFSoftShadowMap
+    this.gl.shadowMap.autoUpdate = false
+    this.gl.info.autoReset = false
+    document.body.prepend(this.gl.domElement)
+    this.sun.castShadow = true
+    this.sun.shadow.bias = -0.00017
+    this.sun.shadow.normalBias = 0.035
+    this.scene.add(this.sun, this.sun.target)
+    this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.composer.addPass(this.contact)
+    this.composer.addPass(this.bloom)
+    this.composer.addPass(new OutputPass())
+    this.composer.addPass(this.aa)
+    this.configure(preset)
+    window.addEventListener('resize', this.resize)
+  }
+  configure(preset: Preset) {
+    this.preset = preset
+    const q = quality[preset]
+    this.bloom.enabled = q.bloom
+    this.contact.uniforms.quality.value = preset === 'High' ? 1 : 0
+    const sh = this.sun.shadow
+    sh.mapSize.setScalar(q.shadow)
+    if (sh.map) {
+      sh.map.dispose()
+      sh.map = null!
+    }
+    this.anchor.setScalar(999)
+    this.resize()
+  }
+  private resize = () => {
+    const width = innerWidth,
+      height = innerHeight
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+    const ratio = Math.min(devicePixelRatio, quality[this.preset].ratio, 2160 / Math.max(width, height))
+    this.gl.setPixelRatio(ratio)
+    this.gl.setSize(width, height)
+    this.composer.setPixelRatio(ratio)
+    this.composer.setSize(width, height)
+    this.bloom.setSize(Math.round(width * ratio * 0.5), Math.round(height * ratio * 0.5))
+    this.aa.uniforms.resolution.value.set(1 / (width * ratio), 1 / (height * ratio))
+  }
+  draw() {
+    const p = this.camera.position
+    const aerial = p.y > 14
+    const focus = new T.Vector3(
+      aerial ? Math.round(p.x / 55) * 55 : Math.round(p.x / 17) * 17,
+      aerial ? 25 : 4,
+      aerial ? Math.round(p.z / 55) * 55 - 46 : Math.round(p.z / 17) * 17 - 7,
+    )
+    if (!focus.equals(this.anchor)) {
+      this.anchor.copy(focus)
+      const size = aerial ? 145 : 54
+      const c = this.sun.shadow.camera
+      Object.assign(c, { left: -size, right: size, top: size, bottom: -size, near: 0.2, far: 454 })
+      c.updateProjectionMatrix()
+      this.sun.target.position.copy(focus)
+      this.sun.position.copy(focus).addScaledVector(sunDirection, 219)
+      this.gl.shadowMap.needsUpdate = true
+    }
+    this.gl.info.reset()
+    const proj = this.camera.projectionMatrix.elements
+    this.contact.uniforms.scale.value.set(1 / proj[0], 1 / proj[5])
+    this.contact.uniforms.zBuffer.value = this.composer.readBuffer.depthTexture
+    this.composer.render()
+  }
+  dispose() {
+    window.removeEventListener('resize', this.resize)
+    const resources = new Set<T.Material | T.BufferGeometry | T.Texture | T.InstancedMesh>()
+    this.scene.traverse((o) => {
+      if (o instanceof T.Mesh || o instanceof T.Points) {
+        resources.add(o.geometry)
+        if (o instanceof T.InstancedMesh) resources.add(o)
+        const m = o.material as T.Material
+        resources.add(m)
+        for (const v of Object.values(m)) if (v instanceof T.Texture) resources.add(v)
+        if (m instanceof T.ShaderMaterial)
+          for (const u of Object.values(m.uniforms)) if (u.value instanceof T.Texture) resources.add(u.value)
+      }
+    })
+    for (const r of resources) r.dispose()
+    this.scene.environment?.dispose()
+    this.sun.shadow.dispose()
+    this.composer.passes.forEach((p) => p.dispose())
+    this.composer.dispose()
+    this.gl.dispose()
+    this.gl.domElement.remove()
+  }
+}
