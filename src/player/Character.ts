@@ -45,6 +45,7 @@ export class Character {
       this.skeletons.add(o.skeleton)
       this.triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3
       if (o.material.name === 'Saffron fleece and ink twill') cuffs(o.material)
+      o.layers.enable(1)
       o.receiveShadow = true
       o.frustumCulled = false
     })

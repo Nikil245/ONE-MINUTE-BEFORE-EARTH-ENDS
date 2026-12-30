@@ -1,3 +1,5 @@
+import { Vehicle } from './vehicle/Vehicle'
+import { Comet } from './vehicle/Comet'
 import './ui/style.css'
 import { Assets } from './core/Assets'
 import { Renderer } from './core/Renderer'
@@ -113,10 +115,20 @@ async function main() {
   const { mixer, gates } = facilities(k, plants)
   const water = waterfront(k, s, plants)
   k.seal()
-  physics.reset()
+  const comet = new Comet(k)
+
   const camera = renderer.camera
   const hero = new Character(renderer.scene, assets.protagonist, audio)
-  const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs))
+  const vehicle = new Vehicle(comet, physics, hero, camera, audio, (active) => {
+    renderer.gl.shadowMap.needsUpdate = true
+    if (active === (comet.root.parent === hero.actor)) return
+    comet.parked(!active)
+    const parent = active ? hero.actor : renderer.scene
+    parent.add(comet.root)
+    renderer.occupied = active ? comet.root : undefined
+  })
+  physics.reset()
+  const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs, vehicle))
   let timer = 0
   control.onMode = () => {
     hint.hidden = true
@@ -157,24 +169,29 @@ async function main() {
     frames++
     if (now - start >= 500) {
       const info = renderer.gl.info.render
+      const driving = control.mode === 'driving'
       if (!debug.hidden)
         debug.textContent = [
           'T−60  /  ' + prefs.preset.toUpperCase(),
           Math.round((1000 * frames) / (now - start)) + ' FPS',
           info.calls + ' draw calls',
           info.triangles.toLocaleString() + ' triangles',
-          hero.motion.state + '  /  ' + physics.speed.toFixed(2) + ' m/s',
-          'Clip  ' + hero.motion.active,
-          'Grounded  ' + (physics.grounded ? 'yes' : 'no'),
+          driving
+            ? 'DRIVING  /  ' + vehicle.drive.speed.toFixed(2) + ' m/s'
+            : hero.motion.state + '  /  ' + physics.speed.toFixed(2) + ' m/s',
+          driving ? 'Procedural seated pose' : 'Clip  ' + hero.motion.active,
+          driving
+            ? 'Steer  ' + vehicle.drive.steer.toFixed(2) + ' rad'
+            : 'Grounded  ' + (physics.grounded ? 'yes' : 'no'),
           'Character  ' + hero.triangles.toLocaleString() + ' tris',
           'Camera distance  ' +
-            (control.mode === 'walk'
+            (control.mode === 'walk' || driving
               ? control.distance
               : camera.position.distanceTo(hero.root.position)
             ).toFixed(2) +
             ' m',
           'Player  ' +
-            physics.feet
+            (driving ? comet.root.position : physics.feet)
               .toArray()
               .map((v) => v.toFixed(2))
               .join('  '),
@@ -210,6 +227,8 @@ async function main() {
     Object.assign(window, {
       review: {
         renderer,
+        comet,
+        vehicle,
         control,
         physics,
         gates,

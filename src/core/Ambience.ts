@@ -1,7 +1,12 @@
+import { MotorSound } from '../vehicle/MotorSound'
 import type { Vector3 } from 'three'
 
 // Two bands of filtered noise for spray and distant surf. No audio until a user gesture.
 export class Ambience {
+  private vehicleSound?: MotorSound
+  get motor() {
+    return this.enabled ? this.vehicleSound : undefined
+  }
   private noise?: AudioBuffer
   private enabled = false
   private audio?: AudioContext
@@ -10,6 +15,7 @@ export class Ambience {
   enable(on: boolean) {
     this.enabled = on
     if (!on) {
+      this.vehicleSound?.stop()
       void this.audio?.suspend()
       return
     }
@@ -39,8 +45,10 @@ export class Ambience {
       source.start()
       return gain
     }
+    this.vehicleSound = new MotorSound(ctx, buffer)
     this.spray = band(1870)
     this.surf = band(198)
+    return this.vehicleSound
   }
   cue(kind: 'step' | 'land' | 'takeoff', speed: number) {
     const ctx = this.audio

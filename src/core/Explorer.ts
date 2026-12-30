@@ -3,6 +3,8 @@ import { gsap } from 'gsap'
 import { controls as cfg, type Preferences } from '../config'
 import type { Physics } from './Physics'
 import type { Character } from '../player/Character'
+import { Interactions } from './Interactions'
+import type { Vehicle } from '../vehicle/Vehicle'
 import { V } from '../world/Kit'
 
 const up = V(0, 1, 0)
@@ -23,7 +25,8 @@ const descent = new T.CatmullRomCurve3([
 ])
 const ease = gsap.parseEase('power1.inOut')
 export class Explorer {
-  mode: 'title' | 'intro' | 'walk' | 'free' = 'title'
+  mode: 'title' | 'intro' | 'walk' | 'free' | 'entering' | 'driving' | 'exiting' = 'title'
+  readonly interactions: Interactions
   private elapsed = 0
   private yaw = 0
   private pitch = cfg.pitch
@@ -52,13 +55,34 @@ export class Explorer {
     private hero: Character,
     canvas: HTMLCanvasElement,
     private prefs: Preferences,
+    readonly vehicle: Vehicle,
   ) {
+    this.interactions = new Interactions(physics)
+    for (const side of [1, -1]) {
+      this.interactions.register(side > 0 ? 'comet' : 'comet-passenger', {
+        anchor: side > 0 ? vehicle.car.anchors.InteractDriver : vehicle.car.anchors.ExitPassenger,
+        sightHeight: side > 0 ? 0 : vehicle.car.anchors.InteractDriver.position.y,
+        own: vehicle.drive.collider,
+        label: () => 'Enter Vehicle',
+        available: () => vehicle.available(side),
+        activate: () => {
+          if (!vehicle.enter(this.distance, side)) return false
+          this.mode = 'entering'
+          this.clear()
+          this.jumpTime = this.airTime = this.accumulator = this.turning = 0
+          this.onMode()
+          return true
+        },
+      })
+    }
     this.element = canvas
     const signal = this.events.signal
     addEventListener(
       'keydown',
       (e) => {
-        if (this.locked || this.mode === 'title') return
+        if (this.mode === 'title') return
+        if (e.code === 'KeyR' && this.mode !== 'intro' && !e.repeat) return this.reset()
+        if (this.locked) return
         if (
           ['Space', 'F2', 'Enter'].includes(e.code) ||
           (e.ctrlKey && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code))
@@ -69,7 +93,23 @@ export class Explorer {
           if (e.code === 'Space' || e.code === 'Enter') this.reset()
           return
         }
-        if (e.code === 'KeyR') this.reset()
+        if (this.mode === 'entering' || this.mode === 'exiting') return
+        if (this.mode === 'driving') {
+          if (e.code === 'KeyF') vehicle.drive.lights = !vehicle.drive.lights
+          if (e.code === 'KeyE' && vehicle.exit()) {
+            this.mode = 'exiting'
+            this.clear()
+            this.onMode()
+            return
+          }
+          this.keys.add(e.code)
+          return
+        }
+        if (e.code === 'KeyE' && this.mode === 'walk') {
+          this.interactions.update(!this.jump && !this.jumpTime)
+          this.interactions.trigger()
+          return
+        }
         if (e.code === 'F2') {
           if (this.mode === 'free') {
             this.mode = 'walk'
@@ -81,6 +121,7 @@ export class Explorer {
             this.mode = 'free'
             this.hero.root.visible = true
           }
+          this.interactions.hide()
           this.keys.clear()
           this.velocity.setScalar(0)
           this.onMode()
@@ -97,8 +138,9 @@ export class Explorer {
       'mousemove',
       (e) => {
         if (this.locked || (document.pointerLockElement !== canvas && !(e.buttons & 1))) return
-        if (this.mode !== 'walk' && this.mode !== 'free') return
         const scale = 0.00222 * this.prefs.sensitivity
+        if (this.mode === 'driving') return vehicle.camera.mouse(e.movementX * scale, e.movementY * scale)
+        if (this.mode !== 'walk' && this.mode !== 'free') return
         this.desired.x -= e.movementX * scale
         this.desired.y = T.MathUtils.clamp(
           this.desired.y - e.movementY * scale,
@@ -110,6 +152,8 @@ export class Explorer {
     )
   }
   clear() {
+    if (this.mode === 'driving') this.vehicle.audio.motor?.stop()
+    this.interactions.hide()
     this.keys.clear()
     this.jump = false
     this.velocity.setScalar(0)
@@ -127,6 +171,8 @@ export class Explorer {
     this.onMode()
   }
   reset() {
+    this.vehicle.reset()
+    this.interactions.finish()
     this.mode = 'walk'
     this.clear()
     this.yaw = 0
@@ -139,7 +185,6 @@ export class Explorer {
     this.physics.reset()
     this.physics.step(this.velocity, false)
     this.hero.root.visible = true
-    this.hero.motion.reset()
     this.hero.place(this.physics.feet, this.heading)
     this.focus.copy(this.physics.feet)
     this.focus.y += cfg.target
@@ -178,6 +223,26 @@ export class Explorer {
       this.reset()
     }
     dt = Math.min(dt, 0.1)
+    this.vehicle.tick(dt)
+    if (this.mode === 'entering' || this.mode === 'driving' || this.mode === 'exiting') {
+      const next = this.vehicle.update(this.mode, dt, this.keys)
+      this.distance = this.vehicle.camera.distance
+      if (this.mode !== next) {
+        this.mode = next
+        if (next === 'walk') {
+          this.interactions.finish()
+          this.clear()
+          this.heading = this.hero.root.rotation.y
+          this.yaw = c.rotation.y
+          this.pitch = c.rotation.x
+          this.desired.set(this.yaw, this.pitch)
+          this.focus.copy(this.physics.feet)
+          this.focus.y += cfg.target
+        }
+        this.onMode()
+      }
+      return
+    }
     this.yaw = T.MathUtils.damp(this.yaw, this.desired.x, 19, dt)
     this.pitch = T.MathUtils.damp(this.pitch, this.desired.y, 19, dt)
     c.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
@@ -206,6 +271,7 @@ export class Explorer {
         return
       }
     }
+    this.interactions.update(!this.locked && !this.jumpTime && !this.jump)
     const feet = this.physics.sample(this.accumulator / cfg.step, this.sample)
     this.hero.place(feet, this.heading)
     this.hero.motion.update(

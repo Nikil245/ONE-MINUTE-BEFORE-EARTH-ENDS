@@ -1,5 +1,5 @@
 // Unified runner for T-60 Vehicle QA preparation suite (tests/gemini-vehicle-qa/).
-// Runs asset readiness audit, live Playwright Comet prechecks + PENDING Phase 3/4 catalog,
+// Runs asset readiness audit, live Playwright Comet prechecks + live gameplay checks,
 // and optionally executes isolated Rapier physics validation & vehicle physics benchmarks.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -12,7 +12,7 @@ const execFileAsync = promisify(execFile)
 const url = process.env.T60_URL || 'http://127.0.0.1:5173/'
 const skipLive = process.env.SKIP_LIVE === '1'
 
-console.log('=== T-60 Vehicle Preparation QA Suite ===')
+console.log('=== T-60 Vehicle QA Suite ===')
 
 console.log('\n--- 1. Vehicle & Character Asset Readiness Audit ---')
 const assetAudit = runAssetAudit()
@@ -33,7 +33,7 @@ console.log('  [PASS] SIM-02 Isolated Rapier 0.20.0 3-way vehicle architecture b
 
 let livePrechecks = null
 if (!skipLive) {
-  console.log(`\n--- 4. Live Comet Prechecks & Pending Phase 3/4 Matrix (${url}) ---`)
+  console.log(`\n--- 4. Live Comet & Gameplay Matrix (${url}) ---`)
   livePrechecks = await runLiveVehiclePrechecks({ url })
 } else {
   console.log('\n--- 4. Live Comet Prechecks skipped (SKIP_LIVE=1) ---')
@@ -46,7 +46,7 @@ const totalPending = assetAudit.pending + (livePrechecks?.pending ?? 0)
 console.log('\n=== VEHICLE QA SUMMARY ===')
 console.log(`  Executed Passed : ${totalPassed}`)
 console.log(`  Executed Failed : ${totalFailed}`)
-console.log(`  Pending (Future): ${totalPending} (Phase 3/4 features not yet implemented)`)
+console.log(`  Pending         : ${totalPending}`)
 
 if (process.env.OUT_JSON) {
   await mkdir(dirname(process.env.OUT_JSON), { recursive: true })

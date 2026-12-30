@@ -149,7 +149,6 @@ export function roads(k: Kit, s: Surfaces, plants: Planting) {
     for (const side of [-1, 1]) k.car(side * 13.1, z + side * 4.72, side < 0 ? 0 : Math.PI, k.pick(carPaint))
   }
   for (let i = -6; i <= 6; i++) lines(k, 0, -26 + i * 0.849, 2.63, 0.428)
-  k.car(0, -21.62, 0.025, 0xf32212, true)
   for (const x of city.blocks)
     for (const z of city.blocks) {
       const cut = x === 0 && z < 0

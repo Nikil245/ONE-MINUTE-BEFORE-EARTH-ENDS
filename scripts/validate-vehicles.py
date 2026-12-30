@@ -5,19 +5,22 @@ from pathlib import Path
 import bpy
 
 for name, expected, triangles in [
-    ("comet", (4.73356, 2.242, 1.255), 5586),
+    ("comet", (4.76965, 2.23191, 1.256), 18870),
     ("sedan", (4.571, 2.242, 1.482), 4168),
 ]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     path = Path("public/models/vehicles", name + ".glb").resolve()
     assert bpy.ops.import_scene.gltf(filepath=str(path)) == {"FINISHED"}
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    assert {o.name for o in meshes} == {"paint", "trim", "windows", "lights", "details"}
+    if name == "comet":
+        assert len(meshes) == 24 and path.read_bytes() == Path("art/vehicles/comet-v2.glb").read_bytes()
+    else:
+        assert {o.name for o in meshes} == {"paint", "trim", "windows", "lights", "details"}
     assert sum(len(o.data.loop_triangles) for o in meshes) == triangles
     points = []
     for obj in meshes:
         mesh = obj.data
-        assert mesh.materials and mesh.materials[0].name == obj.name
+        assert mesh.materials and (mesh.materials[0].name == obj.name if name == "sedan" else mesh.materials[0].name.startswith("Comet_"))
         assert all(isfinite(c) for normal in mesh.corner_normals for c in normal.vector)
         for v in mesh.vertices:
             pos = obj.matrix_world @ v.co

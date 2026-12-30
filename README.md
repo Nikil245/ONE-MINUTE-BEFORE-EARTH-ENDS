@@ -4,7 +4,9 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
-Phase 2 adds a playable, animated protagonist to the intact coastal city. Enter at sunset, orbit the character near the fountain, then follow the north path toward the red coupe. Driving, NPCs, destruction, countdown and loop mechanics remain outside this build.
+Phase 3B makes the red Comet V2 playable. Run around the fountain toward the north park gate and press **E** beside the driver door. Drive through downtown, brake to a stop and press **E** again to explore on foot. The city is still intact. The countdown and time loop remain future work.
+
+[Watch the continuous drive](docs/recordings/phase-3b.mp4) · [Gameplay gallery and measurements](docs/PHASE_3B_PROGRESS.md)
 
 [Watch the 26-second gameplay capture](docs/recordings/phase-2-gameplay.mp4) · [Character and animation review](docs/PHASE_2.md)
 
@@ -32,9 +34,13 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | Shift | Sprint or fly faster |
 | Mouse | Rotate. Click to recapture after Escape, or drag if pointer lock is unavailable. |
 | F2 | Toggle flight and return to the player position |
+| E | Enter the Comet or exit below 0.65 m/s. If the driver door is blocked, use the passenger side for the return trip. |
+| W / S in car | Accelerate / brake, then hold to reverse |
+| A / D · Space in car | Steer · Handbrake |
+| Mouse · F · H in car | Orbit · Toggle headlights · Hold horn |
 | E or Space / Q | Ascend / descend in flight |
 | F3 | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
-| R | Return to the Central Park spawn |
+| R | Return the player and Comet to their Central Park spawns |
 | Tab | Open settings for graphics, mouse sensitivity and sound |
 
 Follow the north walk past the coupe to Bridge Avenue. Go east on Park North for Meridian Research or west for Coastal Defense. Find houses in the south and the promenade around the perimeter. Buildings have exterior geometry only. The far shore is scenery, and the playable bridge ends at a road closure.
@@ -54,12 +60,15 @@ With the dev server running, the following commands use Playwright Core and a lo
 ```sh
 npm run test:browser
 npm run test:player
+node tests/gemini-vehicle-qa/run-all.mjs
+node scripts/profile-vehicle.mjs
+node scripts/record-vehicle.mjs  # Requires FFmpeg
 npm run profile:player
 npm run test:traverse
 npm run record:player  # Requires FFmpeg with libx264 and AAC
 ```
 
-With the production preview running, use `PREVIEW=1 T60_URL=http://127.0.0.1:4173/ npm run test:browser` for a smoke test. `npm run vehicles` regenerates the background sedan only. Use `npm run vehicles -- both` only when intentionally rebuilding the interim Comet too.
+With the production preview running, use `PREVIEW=1 T60_URL=http://127.0.0.1:4173/ npm run test:browser` for a smoke test. `npm run vehicles` regenerates the background sedan only. The legacy generator writes its optional coupe to `interim-comet.glb`. Promote Comet V2 by copying `art/vehicles/comet-v2.glb` to `public/models/vehicles/comet.glb`.
 
 ## Review gallery
 

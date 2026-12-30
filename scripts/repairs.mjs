@@ -84,7 +84,7 @@ try {
       for (const name of ['comet', 'sedan']) {
         let parts = 0
         review.k.assets.cars[name].traverse((o) => {
-          if (!o.isMesh) return
+          if (!o.isMesh || o.material === review.k.contact) return
           const g = o.geometry
           g.computeBoundingBox()
           g.computeBoundingSphere()
@@ -99,7 +99,7 @@ try {
           )
           parts++
         })
-        check(parts === 5, name + ' missing parts')
+        check(parts === (name === 'comet' ? 46 : 5), name + ' missing parts')
       }
       const pi = Math.PI
       function sprint(jumpTick, ticks = 100, key = 'KeyW') {
@@ -177,7 +177,7 @@ try {
         }
       }
       for (const [x, z, height] of [
-        [0, -21.62, 1.255],
+        [0, -21.62, 1.256],
         [4.68, -59, 1.482],
       ]) {
         place(x, z, 2.8)
@@ -204,7 +204,7 @@ try {
       }
       // A running jump with sufficient elevation can still reach and cross a roof.
       for (const [x, z, height] of [
-        [0, -21.62, 1.255],
+        [0, -21.62, 1.256],
         [4.68, -59, 1.482],
       ]) {
         const start = z - 4.6

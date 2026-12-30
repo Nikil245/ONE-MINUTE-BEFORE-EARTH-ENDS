@@ -3,7 +3,6 @@ import { Assets } from '../core/Assets'
 import type { Physics } from '../core/Physics'
 
 export const vehicleBodies = {
-  comet: { length: 4.6, height: 1.255, width: 2 },
   sedan: { length: 4.48, height: 1.482, width: 1.84 },
 } as const
 
@@ -55,7 +54,7 @@ export class Kit {
   private atlas: CanvasRenderingContext2D
   private boards = new Map<string, T.BufferGeometry>()
   private ink: T.MeshStandardMaterial
-  private contact: T.MeshBasicMaterial
+  readonly contact: T.MeshBasicMaterial
   private planeAO = new T.PlaneGeometry().rotateX(-Math.PI / 2)
   matte = standard()
   metal = standard({ roughness: 0.37, metalness: 0.56 })
@@ -274,11 +273,11 @@ export class Kit {
     }
     this.place(geo, this.ink, 0xffffff, x, y, z, w, h, 1, yaw, false)
   }
-  car(x: number, z: number, yaw: number, color: Tint, sport = false) {
+  car(x: number, z: number, yaw: number, color: Tint) {
     // Body footprint excludes mirrors and projecting trim. Roof height is measured from the GLB.
-    const shape = sport ? vehicleBodies.comet : vehicleBodies.sedan
+    const shape = vehicleBodies.sedan
     this.local(x, z, yaw, () => {
-      this.assets.cars[sport ? 'comet' : 'sedan'].traverse((o) => {
+      this.assets.cars.sedan.traverse((o) => {
         if (o instanceof T.Mesh)
           this.place(
             o.geometry,
@@ -292,7 +291,7 @@ export class Kit {
             1,
             0,
             o.name !== 'details',
-            o.name === 'details' && !sport,
+            o.name === 'details',
           )
       })
       this.shade(0, 0, 6.6, 3.35, 0.013)

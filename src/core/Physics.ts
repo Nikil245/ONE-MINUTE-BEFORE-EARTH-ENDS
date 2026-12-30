@@ -14,11 +14,11 @@ const cameraGroups = (CAMERA << 16) | WORLD | CAMERA_ONLY
 const vehiclesOnly = (PLAYER << 16) | VEHICLE
 const identity = { x: 0, y: 0, z: 0, w: 1 }
 const worldGroups = (WORLD << 16) | 0xffff
-const barrierGroups = (PLAYER_BARRIER << 16) | PLAYER
+const barrierGroups = (PLAYER_BARRIER << 16) | PLAYER | VEHICLE
 
 export class Physics {
   static init = RAPIER.init
-  private world = new RAPIER.World({ x: 0, y: -cfg.gravity, z: 0 })
+  readonly world = new RAPIER.World({ x: 0, y: -cfg.gravity, z: 0 })
   private character = this.world.createCharacterController(0.02)
   private player = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased())
   private capsule = this.world.createCollider(
@@ -84,8 +84,99 @@ export class Physics {
         .setTranslation(x, y, z),
     )
   }
-  reset() {
-    this.feet.set(...cfg.spawn)
+  // Query the same walls and continuous guards as walking, excluding the target itself.
+  clearPath(from: T.Vector3, to: T.Vector3, own?: RAPIER.Collider) {
+    const dir = this.probe.subVectors(to, from)
+    const length = dir.length()
+    return (
+      length < 0.01 ||
+      !this.world.castRay(
+        new RAPIER.Ray(from, dir.normalize()),
+        length - 0.01,
+        true,
+        undefined,
+        playerGroups,
+        this.capsule,
+        own?.parent() ?? undefined,
+      )
+    )
+  }
+  chassis() {
+    // Constrain the dynamic solver to the street plane. Wheel probes handle the 15 cm
+    // change of level at kerbs independently of impact impulses and yaw.
+    const body = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .enabledTranslations(true, false, true)
+        .enabledRotations(false, true, false)
+        .setCcdEnabled(true)
+        .setGravityScale(0),
+    )
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(2.345, 0.538, 1.028)
+        .setTranslation(0, 0.718, 0)
+        .setMass(1350)
+        .setFriction(0)
+        .setRestitution(0)
+        .setCollisionGroups(((VEHICLE | WORLD) << 16) | WORLD | PLAYER | PLAYER_BARRIER | CAMERA),
+      body,
+    )
+    return { body, collider }
+  }
+  ground(x: number, z: number, own: RAPIER.Collider) {
+    Object.assign(this.support.origin, { x, y: 0.26, z })
+    const hit = this.world.castRay(
+      this.support,
+      0.32,
+      true,
+      undefined,
+      playerGroups,
+      this.capsule,
+      own.parent()!,
+    )
+    return hit ? 0.26 - hit.timeOfImpact : -Infinity
+  }
+  // A door needs both room to swing and a continuous, unobstructed route to the sill.
+  landing(point: T.Vector3, own: RAPIER.Collider, yaw: number, side: number) {
+    const { x, z } = point
+    if (Math.abs(x) > 148.4 || z > 148.4 || (z < -148.4 && (Math.abs(x) > 8 || z < -304))) return false
+    const floor = this.ground(x, z, own)
+    if (floor < -0.04 || floor > 0.19) return false
+    point.y = floor + 0.021
+    const center = point.clone()
+    center.y += 0.88
+    if (
+      this.world.intersectionWithShape(
+        center,
+        identity,
+        this.capsule.shape,
+        undefined,
+        playerGroups,
+        this.capsule,
+      )
+    )
+      return false
+    const origin = own.translation()
+    const swing = new T.Vector3(-0.09, 0, side * 1.62).applyAxisAngle(new T.Vector3(0, 1, 0), yaw).add(origin)
+    const rotation = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }
+    return !this.world.intersectionWithShape(
+      swing,
+      rotation,
+      new RAPIER.Cuboid(0.87, 0.5, 0.68),
+      undefined,
+      playerGroups,
+      this.capsule,
+      own.parent()!,
+    )
+  }
+  suspend() {
+    this.capsule.setEnabled(false)
+    this.speed = 0
+    this.grounded = false
+  }
+  reset(at?: T.Vector3) {
+    this.capsule.setEnabled(true)
+    if (at) this.feet.copy(at)
+    else this.feet.set(...cfg.spawn)
     this.previous.copy(this.feet)
     this.player.setTranslation(this.feet.clone().add(new T.Vector3(0, 0.88, 0)), true)
     this.vertical = 0
@@ -146,20 +237,21 @@ export class Physics {
   sample(alpha: number, out: T.Vector3) {
     return out.copy(this.previous).lerp(this.feet, alpha)
   }
-  boom(origin: T.Vector3, direction: T.Vector3) {
+  boom(origin: T.Vector3, direction: T.Vector3, length = cfg.boom, ignore?: RAPIER.Collider) {
     const hit = this.world.castShape(
       origin,
       identity,
       direction,
       this.cameraShape,
       0.015,
-      cfg.boom,
+      length,
       true,
       undefined,
       cameraGroups,
       this.capsule,
+      ignore?.parent() ?? undefined,
     )
-    return hit ? Math.max(0.02, hit.time_of_impact - 0.02) : cfg.boom
+    return hit ? Math.max(0.02, hit.time_of_impact - 0.02) : length
   }
   dispose() {
     this.world.free()

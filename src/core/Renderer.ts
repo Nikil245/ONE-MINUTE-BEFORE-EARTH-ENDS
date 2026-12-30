@@ -11,6 +11,7 @@ import { sunDirection } from '../world/Horizon'
 import type { Character } from '../player/Character'
 
 export class Renderer {
+  occupied?: T.Group
   private caster = new T.OrthographicCamera(-1.5, 1.5, 1.5, -1.5, 0.05, 8)
   private depth = new T.MeshDepthMaterial({ side: T.DoubleSide })
   private shadow = new T.WebGLRenderTarget(512, 512, { depthTexture: new T.DepthTexture(512, 512) })
@@ -51,6 +52,7 @@ export class Renderer {
   constructor(preset: Preset) {
     this.contact.uniforms.playerDepth.value = this.shadow.depthTexture
     this.contact.uniforms.viewToWorld.value = this.camera.matrixWorld
+    this.caster.layers.set(1)
     this.depth.colorWrite = false
     this.gl.outputColorSpace = T.SRGBColorSpace
     this.gl.toneMapping = T.ACESFilmicToneMapping
@@ -99,14 +101,19 @@ export class Renderer {
     this.bloom.setSize(Math.round(width * ratio * 0.5), Math.round(height * ratio * 0.5))
     this.aa.uniforms.resolution.value.set(1 / (width * ratio), 1 / (height * ratio))
   }
-  // A tight, live shadow map for the skinned meshes only. Re-rendering
-  // the full 108 m city shadow volume at every heel strike is unnecessary.
+  // Layer 1 contains the skin and, while occupied, the opaque Comet silhouette.
   private castPlayer(hero: Character) {
     const uniforms = this.contact.uniforms
     const c = this.caster
-    this.aim.copy(hero.root.position)
-    this.aim.y += 0.92
-    c.position.copy(this.aim).addScaledVector(sunDirection, 3)
+    const vehicle = this.occupied
+    const size = vehicle ? 3.55 : 1.5
+    if (c.right !== size) {
+      Object.assign(c, { left: -size, right: size, top: size, bottom: -size, far: vehicle ? 13 : 8 })
+      c.updateProjectionMatrix()
+    }
+    this.aim.copy((vehicle ?? hero.root).position)
+    this.aim.y += vehicle ? 0.7 : 0.92
+    c.position.copy(this.aim).addScaledVector(sunDirection, vehicle ? 6 : 3)
     c.lookAt(this.aim)
     hero.actor.overrideMaterial = this.depth
     this.gl.setRenderTarget(this.shadow)

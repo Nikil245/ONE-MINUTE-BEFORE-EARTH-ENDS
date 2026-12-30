@@ -1,7 +1,9 @@
 # T−60 Vehicle & Interaction Regression Test Plan
 
+> Phase 3B passed all 56 checks, including the new EXT-09 return trip. See the [current results](../PHASE_3B_PROGRESS.md) and [test commands](../../tests/gemini-vehicle-qa/README.md). The original plan below records the pre-integration baseline.
+
 **Suite Location:** `tests/gemini-vehicle-qa/`  
-**Current Execution Summary (`node tests/gemini-vehicle-qa/run-all.mjs`):**
+**Original Execution Summary (`node tests/gemini-vehicle-qa/run-all.mjs`):**
 - **Executed Passed:** `8` (`ASSET-01`, `ASSET-06`, `SIM-01`, `SIM-02`, `PRE-01` – `PRE-04`)
 - **Executed Failed:** `1` (`ASSET-08` — `5,616` NaN vertex floats in `comet.glb` from `scripts/vehicles.mjs:29`)
 - **Pending (Unimplemented Phase 3/4 Features):** `46` (`ASSET-02..05, 07` + `41` runtime vehicle tests)
@@ -10,7 +12,7 @@
 
 ---
 
-## 1. Executed Tests (Active Today)
+## 1. Executed Tests (Original Baseline)
 
 | ID | Module | Status | Verified Scope |
 | --- | --- | --- | --- |

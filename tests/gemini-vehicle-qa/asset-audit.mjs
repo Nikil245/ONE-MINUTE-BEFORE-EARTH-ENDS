@@ -1,6 +1,6 @@
 // Runnable asset readiness audit for public/models/vehicles/comet.glb, sedan.glb, and meridian.glb.
-// Verifies intact baseline geometry/materials and reports missing driveable vehicle nodes as PENDING.
-import { Box3, Vector3 } from 'three'
+// The sedan uses vertex colors. The Comet is indexed and has a functional hierarchy.
+import { Box3, Vector3, Matrix4, Quaternion } from 'three'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -32,7 +32,7 @@ function readPositions(gltf, bin, accIdx) {
 // Both interim models use unindexed VEC3 positions, normals and vertex colors.
 // Verify the serialized bytes, not just the exporter's metadata.
 function validateVehicle({ gltf, bin }, name) {
-  const checks = name === 'comet' ? [5586, 4.73356, 1.255] : [4168, 4.571, 1.482]
+  const checks = [4168, 4.571, 1.482]
   const wheels = new Set()
   let triangles = 0
   const bounds = new Box3()
@@ -83,7 +83,11 @@ function validateVehicle({ gltf, bin }, name) {
   assert.equal(triangles, checks[0])
   const size = bounds.getSize(new Vector3()).toArray()
   assert.ok(Math.abs(bounds.min.y) < 1e-6)
-  assert.ok(Math.abs(size[0] - checks[1]) < 1e-4 && Math.abs(size[1] - checks[2]) < 1e-5 && Math.abs(size[2] - 2.242) < 1e-5)
+  assert.ok(
+    Math.abs(size[0] - checks[1]) < 1e-4 &&
+      Math.abs(size[1] - checks[2]) < 1e-5 &&
+      Math.abs(size[2] - 2.242) < 1e-5,
+  )
   return { triangles, size, wheels: wheels.size }
 }
 
@@ -93,150 +97,126 @@ export function runAssetAudit() {
     results.push({ id, title, status: 'PASS', details })
     console.log(`  [PASS] ${id} ${title}`)
   }
-  const pending = (id, title, requirement, details) => {
-    results.push({ id, title, status: 'PENDING', requirement, details })
-    console.log(`  [PENDING] ${id} ${title} — ${requirement}`)
-  }
-
   const fail = (id, title, err, details) => {
     results.push({ id, title, status: 'FAIL', error: err, details })
     console.error(`  [FAIL] ${id} ${title}: ${err}`)
   }
 
   const comet = parseGLB('public/models/vehicles/comet.glb')
-  const cometNodes = (comet.gltf.nodes || []).map((n) => n.name)
-  const cometBounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }
-  let cometTris = 0
-  let cometNaNFloats = 0
-  const nanMeshes = []
-  for (const [mi, m] of (comet.gltf.meshes || []).entries()) {
-    const meshName = comet.gltf.nodes?.find((n) => n.mesh === mi)?.name ?? `mesh_${mi}`
-    for (const p of m.primitives) {
-      const pos = readPositions(comet.gltf, comet.bin, p.attributes.POSITION)
-      const idxAcc = p.indices !== undefined ? comet.gltf.accessors[p.indices] : null
-      cometTris += idxAcc ? idxAcc.count / 3 : pos.length / 9
-      let meshNaNs = 0
-      for (let i = 0; i < pos.length; i += 3) {
-        for (let a = 0; a < 3; a++) {
-          const v = pos[i + a]
-          if (Number.isNaN(v)) {
-            meshNaNs++
-            cometNaNFloats++
-          } else {
-            if (v < cometBounds.min[a]) cometBounds.min[a] = v
-            if (v > cometBounds.max[a]) cometBounds.max[a] = v
-          }
-        }
+  const { nodes, meshes, materials, accessors } = comet.gltf
+  const node = (name) => nodes.find((n) => n.name === name)
+  const bounds = new Box3()
+  const wheels = new Set()
+  let triangles = 0
+  function visit(i, parent) {
+    const n = nodes[i]
+    const world = parent
+      .clone()
+      .multiply(
+        new Matrix4().compose(
+          new Vector3(...(n.translation ?? [])),
+          new Quaternion(...(n.rotation ?? [])),
+          new Vector3(1, 1, 1),
+        ),
+      )
+    for (const p of meshes[n.mesh]?.primitives ?? []) {
+      triangles += accessors[p.indices].count / 3
+      const points = readPositions(comet.gltf, comet.bin, p.attributes.POSITION)
+      const normals = readPositions(comet.gltf, comet.bin, p.attributes.NORMAL)
+      assert.ok(points.every(Number.isFinite) && normals.every(Number.isFinite))
+      const box = new Box3().setFromArray(points),
+        acc = accessors[p.attributes.POSITION]
+      for (const key of ['min', 'max'])
+        box[key].toArray().forEach((v, j) => assert.ok(Math.abs(acc[key][j] - v) < 1e-6))
+      for (let j = 0; j < points.length; j += 3) {
+        const point = new Vector3().fromArray(points, j).applyMatrix4(world)
+        bounds.expandByPoint(point)
+        if (n.name.startsWith('Wheel_') && Math.abs(point.y) < 1e-5) wheels.add(n.name)
+        assert.ok(Math.abs(new Vector3().fromArray(normals, j).length() - 1) < 1e-4)
       }
-      if (meshNaNs > 0) nanMeshes.push({ meshName, nanFloats: meshNaNs, nanVerts: meshNaNs / 3 })
     }
+    for (const child of n.children ?? []) visit(child, world)
   }
-  const cometSize = cometBounds.max.map((v, i) => +(v - cometBounds.min[i]).toFixed(3))
-
-  // Executed baseline integrity assertions (finite vertices)
-  assert.equal(cometTris, 5586, `Expected 5586 triangles in comet.glb, got ${cometTris}`)
-  assert.ok(cometSize[0] > 4.6 && cometSize[0] < 4.9, `Unexpected Comet length: ${cometSize[0]}`)
-  assert.ok(cometSize[1] > 1.2 && cometSize[1] < 1.35, `Unexpected Comet height: ${cometSize[1]}`)
-  assert.ok(cometSize[2] > 2.0 && cometSize[2] < 2.35, `Unexpected Comet width: ${cometSize[2]}`)
-  pass('ASSET-01', 'Comet GLB finite bounding dimensions, triangle count (5,586), and material slots verified', {
-    fileSize: comet.fileSize,
-    triangles: cometTris,
-    nodes: cometNodes,
-    size: cometSize,
-    min: cometBounds.min.map((n) => +n.toFixed(4)),
-    max: cometBounds.max.map((n) => +n.toFixed(4)),
-  })
-
-  const integrity = 'Comet and sedan GLBs have finite attributes, exact bounds, intact materials and grounded wheels'
-  try {
-    assert.equal(cometNaNFloats, 0)
-    pass('ASSET-08', integrity, {
-      comet: validateVehicle(comet, 'comet'),
-      sedan: validateVehicle(parseGLB('public/models/vehicles/sedan.glb'), 'sedan'),
-    })
-  } catch (err) {
-    fail('ASSET-08', integrity, err.message, {nanMeshes})
-  }
-
-  // Check driveable asset readiness (reported PENDING if not yet split in comet.glb)
-  const hasSeparateWheels = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].every((w) =>
-    cometNodes.some((n) => n?.toLowerCase().includes(w)),
+  visit(nodes.indexOf(node('CometRoot')), new Matrix4())
+  assert.equal(triangles, 18870)
+  assert.equal(materials.length, 19)
+  assert.equal(nodes.length, 41)
+  assert.equal(meshes.length, 24)
+  const size = bounds.getSize(new Vector3()).toArray()
+  assert.deepEqual(
+    size.map((x) => +x.toFixed(3)),
+    [4.77, 1.256, 2.232],
   )
-  if (hasSeparateWheels) {
-    pass('ASSET-02', 'Comet GLB exposes 4 independent wheel nodes for rotation & steering', { cometNodes })
-  } else {
-    pending(
-      'ASSET-02',
-      'Comet GLB individual wheel nodes (FL/FR/RL/RR) for spin and steering',
-      'Requires splitting wheel geometry out of merged trim/details meshes in scripts/vehicles.mjs',
-      { currentNodes: cometNodes },
+  assert.ok(Math.abs(bounds.min.y) < 1e-6)
+  assert.ok(
+    materials.find((m) => m.name === 'Comet_Paint').extensions.KHR_materials_clearcoat.clearcoatFactor > 0.94,
+  )
+  pass('ASSET-01', 'Comet V2 dimensions, materials and triangle count', { size, triangles })
+  assert.equal(wheels.size, 4)
+  for (const side of ['FL', 'FR']) {
+    const parts = node('Steer_' + side).children.map((i) => nodes[i].name)
+    assert.ok(parts.includes('Wheel_' + side) && parts.includes('BrakeCaliper_' + side))
+  }
+  pass('ASSET-02', 'Four grounded wheels with independent steering knuckles and calipers')
+  for (const side of ['L', 'R']) {
+    const door = node('Door_' + side)
+    assert.ok(
+      door.translation[0] < -0.83 && door.children.includes(nodes.indexOf(node('Door_' + side + '_Glass'))),
     )
   }
-
-  const hasDriverDoor = cometNodes.some((n) => /door/i.test(n || ''))
-  if (hasDriverDoor) {
-    pass('ASSET-03', 'Comet GLB exposes hinged door node(s)', { cometNodes })
-  } else {
-    pending(
-      'ASSET-03',
-      'Comet GLB hinged driver/passenger door meshes & pivots',
-      'Requires separating door panels with front hinge pivots near (-0.87, 0.5, ±0.95) in scripts/vehicles.mjs',
-      { currentNodes: cometNodes },
-    )
+  assert.ok(node('Door_L').children.includes(nodes.indexOf(node('Anchor_HandleDriver'))))
+  pass('ASSET-03', 'Hinged doors carry glazing and handle')
+  for (const part of ['Headlights', 'Taillights', 'BrakeLights', 'ReverseLights']) {
+    const mat = meshes[node(part).mesh].primitives[0].material
+    assert.equal(materials[mat].name, 'Comet_' + part)
   }
-
-  const hasSplitLights =
-    cometNodes.some((n) => /headlight/i.test(n || '')) &&
-    cometNodes.some((n) => /taillight|brake/i.test(n || ''))
-  if (hasSplitLights) {
-    pass('ASSET-04', 'Comet GLB separates headlights and brake/taillights', { cometNodes })
-  } else {
-    pending(
-      'ASSET-04',
-      'Comet GLB separate headlight and brake/taillight meshes',
-      'Requires splitting merged lights node into headlights and taillights/brakelights in scripts/vehicles.mjs',
-      { currentNodes: cometNodes },
+  pass('ASSET-04', 'Separate head, tail, brake and reverse lamps')
+  assert.ok(node('Seats') && node('SteeringWheel') && node('CabinInterior'))
+  assert.equal(materials.find((m) => m.name === 'Comet_Glass').alphaMode, 'BLEND')
+  pass('ASSET-05', 'Cabin and translucent glass')
+  try {
+    assert.ok(
+      fs
+        .readFileSync('art/vehicles/comet-v2.glb')
+        .equals(fs.readFileSync('public/models/vehicles/comet.glb')),
     )
+    const sedan = validateVehicle(parseGLB('public/models/vehicles/sedan.glb'), 'sedan')
+    pass('ASSET-08', 'Finite GLBs, intact sedan and identical production Comet', { sedan })
+  } catch (e) {
+    fail('ASSET-08', 'GLB integrity', e)
   }
-
-  const hasInterior = cometNodes.some((n) => /interior|seat|steering/i.test(n || ''))
-  const windowsMat = (comet.gltf.materials || []).find((m) => m.name === 'windows')
-  if (hasInterior && windowsMat?.alphaMode === 'BLEND') {
-    pass('ASSET-05', 'Comet GLB includes cabin interior and translucent glazing', { windowsMat })
-  } else {
-    pending(
-      'ASSET-05',
-      'Comet GLB cabin interior (seats, steering wheel) and translucent glazing',
-      'Requires dark cabin shell + steering wheel + semi-transparent windows material (currently OPAQUE)',
-      { windowsAlphaMode: windowsMat?.alphaMode ?? 'unknown' },
-    )
-  }
-
   // Meridian protagonist rig readiness
   const hero = parseGLB('public/models/characters/meridian.glb')
   const heroJoints = (hero.gltf.skins?.[0]?.joints || []).map((j) => hero.gltf.nodes[j]?.name)
   const heroClips = (hero.gltf.animations || []).map((a) => a.name)
   assert.equal(heroJoints.length, 23, `Expected 23 joints in meridian.glb, got ${heroJoints.length}`)
-  for (const req of ['Hips', 'Spine', 'Pack', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) {
+  for (const req of [
+    'Hips',
+    'Spine',
+    'Pack',
+    'LeftUpLeg',
+    'LeftLeg',
+    'RightUpLeg',
+    'RightLeg',
+    'LeftArm',
+    'LeftForeArm',
+    'LeftHand',
+    'RightArm',
+    'RightForeArm',
+    'RightHand',
+  ]) {
     assert.ok(heroJoints.includes(req), `Missing required skeleton joint ${req}`)
   }
-  pass('ASSET-06', 'Meridian GLB 23-joint skeleton supports seated & steering poses (including isolated Pack bone)', {
-    joints: heroJoints.length,
-    clips: heroClips,
-  })
+  pass(
+    'ASSET-06',
+    'Meridian GLB 23-joint skeleton supports seated & steering poses (including isolated Pack bone)',
+    {
+      joints: heroJoints.length,
+      clips: heroClips,
+    },
+  )
 
-  const hasDrivingClips = ['ENTER_CAR', 'SEATED_DRIVE', 'EXIT_CAR'].every((c) => heroClips.includes(c))
-  if (hasDrivingClips) {
-    pass('ASSET-07', 'Meridian GLB includes dedicated vehicle entry/seated/exit clips', { heroClips })
-  } else {
-    pending(
-      'ASSET-07',
-      'Meridian GLB vehicle entry / seated / exit animations (or procedural bone-pose rig)',
-      'Requires adding seated/entry/exit clips in scripts/character/motion.py or runtime procedural bone posing in Animation.ts',
-      { currentClips: heroClips },
-    )
-  }
-
+  // ASSET-07 is verified on the live procedural rig.
   return {
     name: 'Vehicle & Character Asset Readiness Audit',
     total: results.length,

@@ -275,5 +275,5 @@ for (const sport of target === 'both' ? [true, false] : [target === 'interim-com
     scene.add(mesh)
   }
   const buffer = await new GLTFExporter().parseAsync(scene, { binary: true })
-  await writeFile('public/models/vehicles/' + (sport ? 'comet' : 'sedan') + '.glb', new Uint8Array(buffer))
+  await writeFile('public/models/vehicles/' + (sport ? 'interim-comet' : 'sedan') + '.glb', new Uint8Array(buffer))
 }

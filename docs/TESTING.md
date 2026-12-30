@@ -1,3 +1,7 @@
+# Phase 3B verification
+
+See [gameplay, performance and open issues](PHASE_3B_PROGRESS.md). The vehicle suite now runs 56 checks. With Vite running, use `node tests/gemini-vehicle-qa/run-all.mjs` for the live matrix and `node scripts/profile-vehicle.mjs` for the matched rendering comparison and downtown route. The independent [candidate checks](comet-v2/BLENDER_BUILD.md) still validate the original export. The production asset audit checks byte equality.
+
 # Phase 2.7 verification
 
 [Repair report and ten screenshots](PHASE_2_7.md) · [18-second gameplay recording](recordings/phase-2-7.mp4)
