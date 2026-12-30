@@ -1,0 +1,239 @@
+import * as T from 'three'
+import type { Renderer } from '../core/Renderer'
+import type { Character } from '../player/Character'
+import type { Kit } from '../world/Kit'
+import type { Preferences } from '../config'
+import type { Timeline } from './Timeline'
+import { reach } from '../player/reach'
+import { Asteroid } from './Asteroid'
+import { Damage } from './Damage'
+import { Interceptor } from './Interceptor'
+import { Particles, seed } from './Particles'
+const { smoothstep: s, lerp } = T.MathUtils
+const day = new T.Color(0xffce85),
+  burn = new T.Color(0xff6024),
+  haze = new T.Color(0xeec390),
+  dust = new T.Color(0xa74926)
+const zenith = new T.Color(0xd2e3ff),
+  dusk = new T.Color(0xad8ca2)
+const up = new T.Vector3(0, 1, 0)
+const fall = (a: number, b: number) => T.MathUtils.euclideanModulo(a, b)
+
+export class Aftermath {
+  readonly rock: Asteroid
+  readonly damage: Damage
+  private missile: Interceptor
+  private smoke: Particles
+  private fire: Particles
+  private fill: T.HemisphereLight
+  private flash = 0
+  private rotation = new T.Quaternion()
+  private v = new T.Vector3()
+  private elbow = new T.Vector3()
+  private angle = new T.Quaternion()
+  private rest: { joint: T.Object3D; q: T.Quaternion }[] = []
+  private waking = false
+  private lastTime = 0
+  private ash = new T.InstancedMesh(
+    new T.DodecahedronGeometry(0.09),
+    new T.MeshStandardMaterial({ color: 0x40241a }),
+    150,
+  )
+  private transform = new T.Object3D()
+  constructor(
+    private r: Renderer,
+    k: Kit,
+    private hero: Character,
+    private alarm: { value: number },
+    private prefs: Preferences,
+  ) {
+    for (const name of [
+      'Head',
+      'LeftArm',
+      'LeftForeArm',
+      'LeftHand',
+      'RightArm',
+      'RightForeArm',
+      'RightHand',
+    ]) {
+      this.rest.push({ joint: hero.root.getObjectByName(name)!, q: new T.Quaternion() })
+    }
+    this.fill = k.scene.children.find((o) => o instanceof T.HemisphereLight) as T.HemisphereLight
+    this.rock = new Asteroid(k.scene)
+    this.damage = new Damage(k)
+    this.missile = new Interceptor(k.scene)
+    this.smoke = new Particles(k.scene, 1100)
+    this.fire = new Particles(k.scene, 1200, true)
+    this.ash.frustumCulled = false
+    this.ash.visible = false
+    k.scene.add(this.ash)
+  }
+  private wake(t: number) {
+    const root = this.hero.root
+    // Start each sample from the same mixer pose, including during pause.
+    this.hero.motion.reset()
+    this.waking = true
+    for (const b of this.rest) b.q.copy(b.joint.quaternion)
+    const hands = s(t, 0, 0.42) * (1 - s(t, 0.8, 1.43))
+    const look = s(t, 0.78, 1.4) * (1 - s(t, 1.68, 2))
+    const head = root.getObjectByName('Head')!
+    head.rotateX(0.49 * hands - 0.66 * look)
+    for (const sign of [1, -1]) {
+      const name = sign > 0 ? 'Left' : 'Right'
+      const hand = root.getObjectByName(name + 'Hand')!
+      const target = this.v.set(0.21 * sign, 1.29, 0.37)
+      root.localToWorld(target)
+      reach(
+        root.getObjectByName(name + 'Arm')!,
+        root.getObjectByName(name + 'ForeArm')!,
+        hand,
+        target,
+        this.elbow.set(-sign * 0.51, -1, 0.14),
+        hands,
+      )
+      hand.rotateX(-0.48 * hands)
+    }
+    const camera = this.r.camera
+    const f = s(t, 0.74, 2),
+      theta = lerp(2.46, 0, f)
+    const radius = lerp(1.76, 3.71, s(t, 1.48, 2))
+    camera.position.set(radius * Math.sin(theta), lerp(1.74, 2.038, f), 6.9 + radius * Math.cos(theta))
+    camera.lookAt(0, 1.48 + 0.15 * f, 6.9)
+  }
+  private rain(time: number, level: number) {
+    const c = this.r.camera.position
+    const amount = s(time, 40, 53)
+    this.ash.visible = time > 50
+    if (time <= 40) return
+    for (let i = 0; i < level * 5; i++) {
+      const x = (i % 2 ? 1 : -1) * (22 + seed(i) * 111),
+        z = -145 + seed(i + 7) * 81
+      const age = time - 40 - seed(i + 2) * 11
+      if (age < 0) continue
+      const a = s(age, 0, 0.51)
+      for (let j = 0; j < 17; j++) {
+        const u = fall(age * 0.104 - j / 17, 1)
+        this.smoke.add(
+          x + u * 18 + Math.cos(j) * 3,
+          8 + u * 85,
+          z + Math.sin(j) * 4,
+          13 + u * 28,
+          0.058 + 0.39 * (1 - u) ** 7,
+          0.035 + 0.068 * (1 - u) ** 4,
+          0.037,
+          0.71 * a * (1 - s(u, 0.5, 1)),
+          age * 0.18 + j,
+        )
+      }
+      this.fire.add(x, 12, z, 33 + 18 * Math.sin(age * 4), 7, 1.2, 0.05, a)
+      const hit = fall(age, 8)
+      if (hit < 2) {
+        for (let k = 0; k < 14; k++) {
+          const u = hit - k * 0.022
+          this.fire.add(
+            x + u * 26,
+            9 + u * 72,
+            z - u * 19,
+            12 - k * 0.69,
+            9,
+            3,
+            0.23,
+            Math.max(0, 1 - k / 14) * s(u, 0, 0.12),
+          )
+        }
+      }
+    }
+    for (let i = 0; i < 145 * level; i++) {
+      const x = c.x + fall(seed(i) * 50 + time * 1.67, 50) - 25
+      const y = c.y + fall(seed(i + 80) * 22 - time * (1.3 + seed(i + 5) * 3), 22) - 4
+      const z = c.z + seed(i + 17) * 48 - 24
+      this.fire.add(x, y, z, 0.048 + seed(i + 63) * 0.25, 9, 1.91, 0.042, amount)
+    }
+    if (this.ash.visible) {
+      this.ash.count = Math.floor(level * 50 * s(time, 50, 56))
+      for (let i = 0; i < this.ash.count; i++) {
+        const f = this.transform
+        f.position.set(
+          c.x + seed(i) * 34 - 17,
+          c.y + fall(seed(i + 10) * 24 - 9 * time, 24) - 3,
+          c.z + seed(i + 14) * 34 - 17,
+        )
+        f.scale.set(0.27 + seed(i), 0.24, 0.63)
+        f.rotation.set(time * 5 + i, i + time * 7, i)
+        f.updateMatrix()
+        this.ash.setMatrixAt(i, f.matrix)
+      }
+      this.ash.instanceMatrix.needsUpdate = true
+    }
+  }
+  sample(l: Timeline) {
+    const phase = l.phase,
+      t = l.elapsed,
+      c = this.r.camera
+    const level = this.prefs.preset === 'High' ? 3 : this.prefs.preset === 'Medium' ? 2 : 1
+    const impact = phase === 'impact',
+      back = phase === 'rewinding',
+      win = phase === 'victory'
+    const damage = l.damage,
+      time = l.approach
+    if (phase === 'respawning') this.wake(t)
+    if (impact || back) {
+      const fly = back ? s(t, 4.32, 6.4) : 0
+      c.position.set(
+        10 * Math.sin(damage * 0.7),
+        lerp(38 + damage * 4, 2.038, fly),
+        lerp(-8 + damage * 8, 10.61, fly),
+      )
+      c.lookAt(0, lerp(19 - damage * 3 + 20 * s(t, 4.02, 4.78) * (1 - s(t, 4.78, 6.3)), -9.43, fly), -104)
+      c.fov = 56
+      c.updateProjectionMatrix()
+    }
+    if (time || this.lastTime || win || this.rock.body.visible) {
+      this.rock.sample(time, damage, win ? t : -1, level, this.smoke, this.fire)
+      this.missile.sample(win ? t : -1, c, level, this.smoke, this.fire)
+      this.rain(time + damage, level)
+      this.damage.sample(damage, level, this.smoke, this.fire)
+      this.smoke.flush()
+      this.fire.flush()
+    }
+    this.lastTime = win ? 1 : time
+    this.rotation.copy(c.quaternion)
+    const alarm = (this.alarm.value = 0.26 * s(time, 20, 40) + 0.74 * s(time, 30, 56))
+    const pre = s(time, 54, 60)
+    const response = damage > 0 ? Math.exp(-damage * 2.7) : 0
+    const intensity = this.prefs.reduceFlash ? 0.18 : 1
+    this.r.sun.color.copy(day).lerp(burn, alarm)
+    this.r.sun.intensity = 5.26 - 2.45 * alarm + (pre * 3.9 + response * 18) * intensity
+    this.fill.color.copy(zenith).lerp(dusk, alarm)
+    this.fill.intensity = 1.038 - 0.36 * alarm
+    this.r.scene.environmentIntensity = 0.473 - 0.23 * alarm
+    const fog = this.r.scene.fog as T.FogExp2
+    fog.color.copy(haze).lerp(dust, alarm)
+    fog.density = 0.00339 + 0.00136 * alarm
+    const shake =
+      (this.prefs.reduceShake ? 0 : 1) *
+      (damage > 0 ? 0.025 * (1 - s(damage, 0.6, 3.4)) : 0.007 * s(time, 50, 60))
+    const clock = time + damage
+    if (shake) {
+      c.quaternion.multiply(this.angle.setFromAxisAngle(up, shake * Math.sin(35 * clock)))
+      c.rotateX(shake * Math.sin(clock * 49.3))
+    }
+    this.flash =
+      intensity *
+      (impact
+        ? Math.max(0.82 * Math.exp(-t * 5), s(t, 3.23, 3.6))
+        : back
+          ? 1 - s(t, 0.18, 0.87)
+          : win
+            ? 0.79 * Math.exp(-Math.abs(t - 4.3) * 6)
+            : 0)
+    return this.flash
+  }
+  restoreCamera() {
+    this.r.camera.quaternion.copy(this.rotation)
+    if (this.waking) {
+      for (const b of this.rest) b.joint.quaternion.copy(b.q)
+      this.waking = false
+    }
+  }
+}

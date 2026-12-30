@@ -354,3 +354,202 @@ body:has(#interact:not([hidden])) #hint {
   color: var(--gold);
   margin-left: 10px;
 }
+
+#loop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-align: center;
+  text-shadow: 0 1px 5px #140d09db;
+  background: linear-gradient(#140f153d, transparent 16%);
+}
+#loop small,
+#bearing {
+  display: block;
+  font: 800 11px 'Manrope Variable';
+  letter-spacing: 0.18em;
+  color: var(--gold);
+}
+#clock {
+  position: absolute;
+  top: 2.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 124px;
+  color: #fff8e7;
+}
+#clock small {
+  color: inherit;
+  font-size: 10px;
+}
+#clock i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  vertical-align: middle;
+  margin: 0 6px;
+}
+#clock strong {
+  display: block;
+  font: 800 clamp(36px, 5.8vh, 62px)/1.1 'Barlow Condensed';
+  letter-spacing: 0.025em;
+}
+#clock div {
+  background: #14111566;
+  height: 2px;
+  margin-top: 5px;
+}
+#clock div:after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+  transform: scaleX(var(--left));
+}
+#clock[data-alert='gold'] {
+  color: #ffc154;
+}
+#clock[data-alert='red'] {
+  color: #ff553d;
+  text-shadow:
+    0 2px 4px #190500,
+    0 0 18px #6e0000;
+}
+#objective,
+#discovery {
+  position: absolute;
+  top: 4%;
+  left: 3%;
+  text-align: left;
+  padding: 10px 24px 11px 14px;
+  background: linear-gradient(95deg, #121820e8, #151a22ad 85%, transparent);
+  border-left: 2px solid var(--gold);
+  font-size: 15px;
+}
+#objective small,
+#discovery small {
+  font-size: 10px;
+  margin-bottom: 4px;
+}
+#discovery {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 68%;
+  max-width: 90%;
+  background: #10161bee;
+  text-align: center;
+  padding: 16px 25px;
+}
+#waypoint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  font-weight: 800;
+  filter: drop-shadow(0 1px 3px #18110c);
+}
+#waypoint i {
+  display: block;
+  width: 15px;
+  height: 15px;
+  transform: rotate(45deg);
+  border: 2px solid var(--gold);
+  margin: 0 auto 7px;
+  background: #39280eb0;
+}
+#waypoint i:after {
+  content: '';
+  display: block;
+  margin: 3px;
+  background: var(--gold);
+  width: 5px;
+  height: 5px;
+}
+#waypoint[data-edge='left'] i {
+  border-width: 0 0 3px 3px;
+  background: none;
+}
+#waypoint[data-edge='right'] i {
+  border-width: 3px 3px 0 0;
+  background: none;
+}
+#waypoint span {
+  padding: 2px 5px;
+  background: #120f1380;
+  border-radius: 2px;
+}
+#bearing {
+  position: absolute;
+  top: 5%;
+  right: 3%;
+  color: #ffdfbe;
+}
+#caption,
+#shorten {
+  position: absolute;
+  bottom: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow:
+    0 1px 8px #1a0b01,
+    0 1px 2px #000;
+}
+#caption strong {
+  font: 800 36px 'Barlow Condensed';
+  letter-spacing: 0.02em;
+}
+#shorten {
+  bottom: 4%;
+  font-size: 12px;
+}
+#ending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: linear-gradient(transparent, #1016247a 36%, #110e11a8 65%, transparent);
+}
+#ending h2 {
+  font-size: clamp(48px, 8vw, 110px);
+  margin: 4px 0;
+}
+#replay {
+  justify-self: center;
+  margin-top: 30px;
+  pointer-events: auto;
+  background: var(--gold);
+  color: #201d19;
+  padding: 12px 28px;
+  font-weight: 800;
+}
+#replay:hover {
+  background: #fff2cb;
+}
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #fff6de;
+  opacity: 0;
+}
+body:has(#loop:not([hidden])) #debug {
+  top: max(110px, 15%);
+}
+@media (max-width: 700px) {
+  #objective {
+    top: 15%;
+    font-size: 12px;
+  }
+  #bearing {
+    top: 16%;
+    font-size: 9px;
+  }
+  body:has(#loop:not([hidden])) #debug {
+    top: 28%;
+    font-size: 11px;
+  }
+  #discovery {
+    width: 85%;
+    font-size: 12px;
+  }
+}

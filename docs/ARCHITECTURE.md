@@ -29,6 +29,34 @@ See [the character workshop](PHASE_2.md) for authoring and reproduction details.
 - `Drive.ts` advances the shared world at 60 Hz while driving. The dynamic body permits XZ translation and yaw. Four road probes control kerb height independently of impacts. The bottom of the 4.69 × 1.076 × 2.056 m collider clears the road by 0.18 m. The car shares continuous rail, gate and basin guards with the player. Signed travel drives tyre spin. `Chase.ts` uses a 5–5.4 m boom with swept obstruction checks and a 60–68° field of view.
 - Exit tests both door volumes, ground support, playable bounds and capsule overlap. A second candidate on each side accounts for pavement edges. A forced passenger exit enables return through that door until a clear driver exit or reset. Driver entry also retries the exact exit position at kerbs. If both sides are blocked, the driver stays seated and can move the car. `Explorer.reset()` restores both actors, camera, controls, interaction and sound. `MotorSound.ts` uses persistent nodes on the existing Ambience context.
 
+## The 60-second loop
+
+`loop/Timeline.ts` owns the clock. A single requestAnimationFrame in `main.ts` passes elapsed seconds through `Loop.update`. Explorer continues to own walking, free camera and Comet modes. The introduction ends when Explorer gives the player control. Settings, blur and hidden tabs pause the clock and clear held input. Resuming rebases the frame timestamp. Pausing preserves the current phase and the elapsed fraction of that phase.
+
+| Phase | Duration | Transition |
+| --- | ---: | --- |
+| Intro | Menu + 8 s or skip | First transfer to walking starts the minute |
+| Playing | 60 active seconds | Zero starts impact once. A successful E press at Coastal Defense switches directly to victory |
+| Impact | 3.6 s | Freeze gameplay, cut to the northern avenue, collapse six buildings and brighten the screen |
+| Rewinding | 6.4 s | Hold briefly, reverse the same impact samples, then reverse the approach. Space skips from the second rewind |
+| Respawning | 2 s | Increment the loop, restore Explorer and sample the hands and sky pose before releasing control |
+| Victory | 8 s then hold | Record the ending and wait for Play again or Enter |
+
+Elapsed time crossing a boundary is split, with spare time passed to the next phase. The clock accepts long active frames. Explorer receives at most 100 ms per update and retains its fixed Rapier step. No delayed callback schedules impact. R and fall recovery reset actors within the current minute. They cannot add time or cancel a cinematic.
+
+### Knowledge and interactions
+
+The two kiosks in `loop/Terminals.ts` stand outside the locked compounds at (±95, −33.6). Each screen has an independent interaction anchor in front of its collider. The existing grounded, range and line-of-sight checks apply. The HUD follows the next destination using a projected world marker with edge arrows. On foot, E reads the tracking data or launches the interceptor. The Meridian code is applied automatically at Coastal Defense.
+
+The versioned save keeps the loop number, discovered authorization and unlocked endings. Storage failures fall back to the current session. A reload starts a fresh minute with saved knowledge. Replay starts at Loop 01 with empty clues and preserves the ending collection. Actor transforms, destruction and the current phase are temporary.
+
+### Reversible rendering
+
+- `loop/Aftermath.ts` samples the current playhead for the light, fog, sky alarm, camera, falling ash, smoke and impact. Camera shake and procedural arm rotations are restored after rendering. The walking and driving camera controllers retain their own poses. Two settings independently reduce flashes and remove shake.
+- `loop/Asteroid.ts` displaces a subdivided icosahedron with seeded 3D simplex noise. `shaders/asteroid.glsl` combines warped cell boundaries, grain, glowing seams and rim heating in local coordinates. `loop/Particles.ts` uses two reusable billboard batches, a baked cloud density map and additive light. Presets vary emitted counts. The existing shadow atlas and detail ranges still follow the preset.
+- `world/Kit.ts` retains original matrices and instance indices only for six towers. `loop/Damage.ts` applies a delayed tilt and compression around each foundation, hides shattered panes and samples airborne glass, rubble, dust and a toroidal wave. Reversing the playhead restores the exact instance matrices. Colliders remain intact while input is frozen. No dynamic pile or city rebuild is required.
+- `loop/Interceptor.ts` follows a quadratic path from the existing eastern silo at Coastal Defense to a high-altitude intercept. The launch shot, tracking shot and surviving skyline use the same renderer. `loop/Warnings.ts` drives six persistent sources from the shared audio context and noise buffer. The simulation clock sets their envelopes in either direction. Skips and pauses fade the active buses without scheduling new audio graphs.
+
 ## City plan
 
 Each unit represents one metre. Y is up, negative Z faces the bridge, and X increases east. Walkable land extends roughly 150 m each way from the fountain. Streets lie on a 52 m pitch, with a 12 m carriageway between 40 m parcels. Bridge Avenue divides two northern parcels. The bridge extends beyond the nominal footprint.
@@ -65,4 +93,4 @@ Keep the volumes under the two secured blocks free for future interiors. The sil
 
 The longer buffer axis is also capped at 2160 pixels. Fine detail is culled relative to batch bounds and the preset range. Three.js frustum-culls batches. Draw statistics include postprocessing and, on refresh frames, the reflection pass. Repeating static geometry shares buffers and materials. On teardown, release the mixers, skeleton, character depth target, physics world, Web Audio context, GPU resources, passes and renderer.
 
-`core/Ambience.ts` mixes filtered surf and spray noise based on camera distance after a user gesture. Contact, launch and landing cues use short filtered samples of the same local noise buffer and the same sound toggle. `config.ts` contains control tuning and quality settings. Only preferences are stored in `t60.settings`. Private browsing falls back to in-memory state. Reserve a separate versioned save record for future player knowledge and endings.
+`core/Ambience.ts` mixes filtered surf and spray noise based on camera distance after a user gesture. Contact, launch and landing cues use short filtered samples of the same local noise buffer and the same sound toggle. `config.ts` contains control tuning and quality settings. Only preferences are stored in `t60.settings`. Private browsing falls back to in-memory state. Run knowledge and completed endings live in a separate record, `t60.progress.v1`.

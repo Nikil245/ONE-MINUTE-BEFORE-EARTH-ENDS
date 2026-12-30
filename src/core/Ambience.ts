@@ -1,8 +1,10 @@
+import { Warnings } from '../loop/Warnings'
 import { MotorSound } from '../vehicle/MotorSound'
 import type { Vector3 } from 'three'
 
 // Two bands of filtered noise for spray and distant surf. No audio until a user gesture.
 export class Ambience {
+  warnings?: Warnings
   private vehicleSound?: MotorSound
   get motor() {
     return this.enabled ? this.vehicleSound : undefined
@@ -16,6 +18,7 @@ export class Ambience {
     this.enabled = on
     if (!on) {
       this.vehicleSound?.stop()
+      this.warnings?.stop()
       void this.audio?.suspend()
       return
     }
@@ -45,6 +48,7 @@ export class Ambience {
       source.start()
       return gain
     }
+    this.warnings = new Warnings(ctx,buffer)
     this.vehicleSound = new MotorSound(ctx, buffer)
     this.spray = band(1870)
     this.surf = band(198)

@@ -23,6 +23,8 @@ Vite copies font binaries into hashed local build assets. No font CDN is used.
 
 ## Project originals and reference
 
+- Phase 4 adds original project geometry, screen graphics, noise textures and effects in `src/loop/` and `src/shaders/asteroid.glsl`. The asteroid and plume use the installed Three.js `examples/jsm/math/SimplexNoise.js` addon under the existing MIT notice in `public/licenses/three.txt`. The alarm, heartbeat, rocket and impact sounds are synthesized locally in `src/loop/Warnings.ts`. The game captures in `docs/screenshots/phase-4/` and `docs/recordings/phase-4.mp4` use the same project assets. No separate license is granted for the project originals.
+
 - Comet V2 is original T−60 artwork from [the Blender builders](../scripts/vehicles/build_comet.py) and `art/vehicles/comet.blend`. Production `public/models/vehicles/comet.glb` is a byte-for-byte copy of `art/vehicles/comet-v2.glb`. All geometry and 19 PBR materials are local and project-authored. No external textures or third-party vehicle assets. The driving poses and synthesized vehicle sounds follow the same project-original terms.
 - [scripts/vehicles.mjs](../scripts/vehicles.mjs) builds the original background sedan (`npm run vehicles`, `public/models/vehicles/sedan.glb`). Its historical interim coupe is obsolete.
 - The T−60 project also created the wordmark and icons in `index.html`, canvas advertisements, signs, environment map, water normals, vegetation, buildings, street props and remaining models in `src/world/`. The noise-based ambience is generated in `src/core/Ambience.ts`. These are project originals with no third-party asset attribution requirement. No standalone redistribution license is specified.

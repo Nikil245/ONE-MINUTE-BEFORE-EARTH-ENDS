@@ -4,7 +4,11 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
-Phase 3B makes the red Comet V2 playable. Run around the fountain toward the north park gate and press **E** beside the driver door. Drive through downtown, brake to a stop and press **E** again to explore on foot. The city is still intact. The countdown and time loop remain future work.
+**Phase 4 is playable.** You have 60 seconds from the moment you take control. Pass the fountain, turn east at Park North and use **E** at the Meridian Research kiosk. The defense code stays with you when time reverses. Reach Coastal Defense to the west and press **E** at the launch kiosk before impact.
+
+[Watch failure, reversal and victory](docs/recordings/phase-4.mp4) · [Phase 4 gallery, routes and results](docs/PHASE_4_PROGRESS.md)
+
+The red Comet V2 is parked by the north gate. Press **E** beside the driver door, brake to a stop near the destination and exit to use the terminal. Both objectives are also reachable on foot.
 
 [Watch the continuous drive](docs/recordings/phase-3b.mp4) · [Gameplay gallery and measurements](docs/PHASE_3B_PROGRESS.md)
 
@@ -34,14 +38,16 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | Shift | Sprint or fly faster |
 | Mouse | Rotate. Click to recapture after Escape, or drag if pointer lock is unavailable. |
 | F2 | Toggle flight and return to the player position |
-| E | Enter the Comet or exit below 0.65 m/s. If the driver door is blocked, use the passenger side for the return trip. |
+| E | Use a terminal, enter the Comet or exit below 0.65 m/s. If the driver door is blocked, use the passenger side for the return trip. |
 | W / S in car | Accelerate / brake, then hold to reverse |
 | A / D · Space in car | Steer · Handbrake |
 | Mouse · F · H in car | Orbit · Toggle headlights · Hold horn |
 | E or Space / Q | Ascend / descend in flight |
 | F3 | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
-| R | Return the player and Comet to their Central Park spawns |
-| Tab | Open settings for graphics, mouse sensitivity and sound |
+| R | Return the player and Comet to their Central Park spawns without extending the clock |
+| Space during a repeat rewind | Skip to the fountain |
+| Enter after victory | Play again with a fresh loop counter and clues |
+| Tab | Open settings for graphics, mouse sensitivity, sound, camera shake and flash intensity |
 
 Follow the north walk past the coupe to Bridge Avenue. Go east on Park North for Meridian Research or west for Coastal Defense. Find houses in the south and the promenade around the perimeter. Buildings have exterior geometry only. The far shore is scenery, and the playable bridge ends at a road closure.
 
@@ -61,6 +67,10 @@ With the dev server running, the following commands use Playwright Core and a lo
 npm run test:browser
 npm run test:player
 node tests/gemini-vehicle-qa/run-all.mjs
+WITH_PREVIEW=1 node tests/gemini-qa/run-all.mjs
+node tests/phase-4/gameplay.mjs
+node scripts/profile-loop.mjs
+node scripts/record-loop.mjs  # Replaces Phase 4 capture and gallery
 node scripts/profile-vehicle.mjs
 node scripts/record-vehicle.mjs  # Requires FFmpeg
 npm run profile:player

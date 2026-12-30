@@ -294,6 +294,10 @@ export function architecture(k: Kit, s: Surfaces, plants: Planting) {
         h = 4.68 + 3.24 * n,
         accent = k.pick(trim),
         glass = options.glass ?? n > 7
+      if ((z === -94 || z === -96 || z === -59.54) && Math.abs(x) < 50) {
+        k.tracking = { center: k.at(0, h, 0), parts: [] }
+        k.towers.push(k.tracking)
+      }
       const wallColor = new T.Color(options.color ?? k.pick(walls)).multiplyScalar(2.11)
       k.box(0, h / 2, 0, w, h, d, wallColor, 0, s.stone)
       k.obstacle(0, h / 2, 0, w + 0.37, h, d + 0.42)
@@ -338,6 +342,7 @@ export function architecture(k: Kit, s: Surfaces, plants: Planting) {
         k.line([-w * 0.366, h + 0.668, d * 0.36], [w * 0.24, h + 0.668, d * 0.36], 0.186, 0x80786d)
       }
       if (options.ad !== undefined) billboard(k, h, d / 2, options.ad)
+      k.tracking = undefined
     })
   }
   // Hero street. Heights step up away from the park.

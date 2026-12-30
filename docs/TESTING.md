@@ -1,3 +1,19 @@
+# Phase 4 verification
+
+See the [loop report and evidence](PHASE_4_PROGRESS.md). Use the development and preview servers described below. The new checks require Chrome with WebGL2.
+
+```sh
+node tests/phase-4/gameplay.mjs
+node scripts/profile-loop.mjs
+node scripts/record-loop.mjs
+```
+
+The browser suite advances the live game and samples boundary frames without waiting for an entire minute between fixtures. The timing test supplies independent 30, 60 and 144 Hz updates to the same Timeline class. Scripted route tests steer via camera yaw and movement keys. They reach both terminals without teleporting. Separate impact tests place the player by the Comet, then use E to enter or exit. The suite also checks authorization, the ending, replay, pause sources, actual window instance transforms, ten interruption cycles and post-warm-up object counts.
+
+The final run logged 78 passing Phase 4 assertions. It also tested the one-millisecond deadline, reload persistence, graphics scaling, reduced effects and muted audio. Independent city QA passed 40/40 and vehicle QA passed 56/56.
+
+The profiler uses real animation frame timestamps at 1440 × 900, steps the simulation at 60 Hz per frame and skips intervening idle time. Run it without concurrent GPU tests. The recorder uses a fresh browser session, deterministic inputs, the game audio graph and FFmpeg. It replaces only the Phase 4 media. Reference and test files remain outside the production bundle.
+
 # Phase 3B verification
 
 See [gameplay, performance and open issues](PHASE_3B_PROGRESS.md). The vehicle suite now runs 56 checks. With Vite running, use `node tests/gemini-vehicle-qa/run-all.mjs` for the live matrix and `node scripts/profile-vehicle.mjs` for the matched rendering comparison and downtown route. The independent [candidate checks](comet-v2/BLENDER_BUILD.md) still validate the original export. The production asset audit checks byte equality.

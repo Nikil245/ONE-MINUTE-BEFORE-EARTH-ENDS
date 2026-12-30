@@ -35,7 +35,15 @@ interface Batch {
 
 // A local frame keeps facades and street furniture independent of road orientation.
 // Store placements while laying out the city, then upload contiguous instance buffers.
+export interface Tower {
+  center: T.Vector3
+  parts: { mesh: T.InstancedMesh; index: number; original: T.Matrix4; glass: boolean }[]
+}
+
 export class Kit {
+  readonly towers: Tower[] = []
+  tracking?: Tower
+  private owners = new WeakMap<T.Matrix4, Tower>()
   private seed = 7060
   rand = () => {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
@@ -167,6 +175,7 @@ export class Kit {
       b = { geometry, material, shadow, detail, matrices: [], colors: [] }
       this.batches.set(key, b)
     }
+    if (this.tracking) this.owners.set(matrix, this.tracking)
     b.matrices.push(matrix)
     b.colors.push(new T.Color(color))
   }
@@ -304,6 +313,7 @@ export class Kit {
       const mesh = new T.InstancedMesh(b.geometry, b.material, b.matrices.length)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
+        this.owners.get(m)?.parts.push({ mesh, index: i, original: m, glass: b.material === this.glass })
         mesh.setColorAt(i, b.colors[i])
       })
       mesh.castShadow = b.shadow

@@ -78,6 +78,17 @@
     <div id="interact" hidden><kbd>E</kbd> <span></span></div>
     <div id="notice" role="status" hidden></div>
     <div id="speedometer" hidden><span></span><strong>0</strong> KM/H <b hidden>LIGHTS</b></div>
+    <div id="loop" hidden>
+      <div id="clock"><small>T−60 <i></i> LOOP <span></span></small><strong>01:00</strong><div></div></div>
+      <div id="objective"><small></small><div></div></div>
+      <div id="waypoint"><i></i><span></span></div>
+      <div id="bearing">▲ &nbsp; ASTEROID</div>
+      <div id="discovery" role="status" hidden></div>
+      <div id="caption" hidden><small></small><strong></strong></div>
+      <div id="shorten" hidden><kbd>Space</kbd> Skip rewind</div>
+      <div id="ending" hidden><small>ENDING UNLOCKED</small><h2>Humanity saved</h2><p></p><button id="replay">Play again &nbsp; ↵</button></div>
+      <div id="flash"></div>
+    </div>
     <pre id="debug" hidden></pre>
     <dialog>
       <form method="dialog">
@@ -97,6 +108,8 @@
           >Mouse sensitivity <input type="range" min=".2" max="2" step=".1" aria-label="Mouse sensitivity"
         /></label>
         <label>Sound <input id="sound" type="checkbox" /></label>
+        <label>Reduce camera shake <input id="reduceShake" type="checkbox" /></label>
+        <label>Reduce flashes <input id="reduceFlash" type="checkbox" /></label>
         <h3>Exploration</h3>
         <dl>
           <dt>Move · Sprint · Jump</dt>
@@ -111,7 +124,7 @@
           <dd>F3 · R</dd>
           <dt>Settings</dt>
           <dd>Tab</dd>
-          <dt>Enter · Exit when stopped</dt>
+          <dt>Interact · Enter · Exit when stopped</dt>
           <dd>E</dd>
           <dt>Accelerate · Brake or reverse</dt>
           <dd>W · S</dd>

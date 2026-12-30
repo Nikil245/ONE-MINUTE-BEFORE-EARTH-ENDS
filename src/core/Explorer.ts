@@ -47,11 +47,14 @@ export class Explorer {
   private jump = false
   private element: HTMLCanvasElement
   private events = new AbortController()
+  skyLift = 0
+  cinematic = false
+  inactive = false
   locked = false
   onMode = () => {}
   constructor(
     private camera: T.PerspectiveCamera,
-    private physics: Physics,
+    readonly physics: Physics,
     private hero: Character,
     canvas: HTMLCanvasElement,
     private prefs: Preferences,
@@ -80,7 +83,7 @@ export class Explorer {
     addEventListener(
       'keydown',
       (e) => {
-        if (this.mode === 'title') return
+        if (this.cinematic || this.inactive || this.mode === 'title') return
         if (e.code === 'KeyR' && this.mode !== 'intro' && !e.repeat) return this.reset()
         if (this.locked) return
         if (
@@ -137,7 +140,13 @@ export class Explorer {
     document.addEventListener(
       'mousemove',
       (e) => {
-        if (this.locked || (document.pointerLockElement !== canvas && !(e.buttons & 1))) return
+        if (
+          this.cinematic ||
+          this.inactive ||
+          this.locked ||
+          (document.pointerLockElement !== canvas && !(e.buttons & 1))
+        )
+          return
         const scale = 0.00222 * this.prefs.sensitivity
         if (this.mode === 'driving') return vehicle.camera.mouse(e.movementX * scale, e.movementY * scale)
         if (this.mode !== 'walk' && this.mode !== 'free') return
@@ -159,7 +168,13 @@ export class Explorer {
     this.velocity.setScalar(0)
   }
   capture() {
-    if (this.mode !== 'title' && !this.locked && !document.pointerLockElement)
+    if (
+      !this.cinematic &&
+      !this.inactive &&
+      this.mode !== 'title' &&
+      !this.locked &&
+      !document.pointerLockElement
+    )
       this.element.requestPointerLock?.()?.catch(() => {}) // Drag-to-look also works in embedded previews.
   }
   start() {
@@ -244,7 +259,13 @@ export class Explorer {
       return
     }
     this.yaw = T.MathUtils.damp(this.yaw, this.desired.x, 19, dt)
-    this.pitch = T.MathUtils.damp(this.pitch, this.desired.y, 19, dt)
+    const tilt = this.mode === 'walk' ? this.skyLift * (this.keys.has('KeyL') ? 0.265 : 0.072) : 0
+    this.pitch = T.MathUtils.damp(
+      this.pitch,
+      Math.min(this.mode === 'walk' ? 0.34 : 1.18, this.desired.y + tilt),
+      19,
+      dt,
+    )
     c.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
     const x = this.key('KeyD') - this.key('KeyA'),
       z = this.key('KeyS') - this.key('KeyW')

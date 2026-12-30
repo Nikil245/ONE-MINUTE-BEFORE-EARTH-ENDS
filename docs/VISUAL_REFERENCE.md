@@ -45,3 +45,9 @@ The first recording exposed a sideways orbit through the projecting fountain bow
 ## Phase 3B comparison
 
 The [live sequence](PHASE_3B_PROGRESS.md#gameplay) follows the approach, low door opening and paired circular taillights seen at 14–22 seconds. The car starts broadside at the north park gate, then turns onto a northbound street. The chase angle shows more pavement for steering. Warm light, the original PBR paint and the existing city are retained. The driver remains visible through smoked glass. Traffic stays parked and there is no event or countdown.
+
+## Phase 4 comparison
+
+I resampled the supplied clip across 30 seconds. The [Phase 4 gallery](PHASE_4_PROGRESS.md#gallery) follows its north-facing bridge composition, bright fracture seams, black plumes, orange cloud undersides and expanding shockwave. The peaceful opening retains the original light. Holding L while standing still lifts the view toward the descending rock. The timer and objective use the existing condensed numerals, ivory lettering and amber accents.
+
+The countdown is continuous during play. At zero the camera moves to a view above the avenue so the destruction and its reversal are visible even from behind buildings or inside the Comet. The six collapses use the real facade instances. The missile, reversal and memory sequence are original extensions to the reference. The streets still have parked traffic only.

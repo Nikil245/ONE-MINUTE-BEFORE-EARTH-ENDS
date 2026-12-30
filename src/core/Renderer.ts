@@ -46,7 +46,7 @@ export class Renderer {
   })
   private bloom = new UnrealBloomPass(new T.Vector2(256, 144), 0.192, 0.61, 0.88)
   private aa = new ShaderPass(FXAAShader)
-  private sun = new T.DirectionalLight(0xffce85, 5.26)
+  readonly sun = new T.DirectionalLight(0xffce85, 5.26)
   private anchor = new T.Vector3(999, 999, 999)
   private preset: Preset = 'High'
   constructor(preset: Preset) {

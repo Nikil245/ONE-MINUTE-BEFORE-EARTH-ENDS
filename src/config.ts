@@ -29,9 +29,17 @@ export interface Preferences {
   preset: Preset
   sensitivity: number
   sound: boolean
+  reduceShake: boolean
+  reduceFlash: boolean
 }
 export function preferences(): Preferences {
-  const defaults: Preferences = { preset: 'High', sensitivity: 1, sound: true }
+  const defaults: Preferences = {
+    preset: 'High',
+    sensitivity: 1,
+    sound: true,
+    reduceShake: false,
+    reduceFlash: false,
+  }
   try {
     const p = JSON.parse(localStorage.getItem('t60.settings') || 'null')
     if (
@@ -41,7 +49,7 @@ export function preferences(): Preferences {
       p.sensitivity <= 2 &&
       typeof p.sound === 'boolean'
     )
-      return p
+      return { ...defaults, ...p }
   } catch {
     /* Storage may be disabled. */
   }

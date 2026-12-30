@@ -1,3 +1,6 @@
+import { Aftermath } from './loop/Aftermath'
+import { Loop } from './loop/Loop'
+import { terminals } from './loop/Terminals'
 import { Vehicle } from './vehicle/Vehicle'
 import { Comet } from './vehicle/Comet'
 import './ui/style.css'
@@ -30,7 +33,28 @@ const preset = get<HTMLSelectElement>('select'),
 const prefs = preferences(),
   assets = new Assets(),
   audio = new Ambience()
-let engine: Renderer | undefined, explorer: Explorer | undefined
+let engine: Renderer | undefined, explorer: Explorer | undefined, loop: Loop | undefined
+let focused = document.hasFocus()
+let then = performance.now()
+function syncPause() {
+  if (!explorer || !loop) return
+  explorer.inactive = !focused || document.hidden
+  loop.clock.paused = explorer.inactive || modal.open
+  if (loop.clock.paused) {
+    explorer.clear()
+    explorer.physics.speed = 0
+    audio.warnings?.stop()
+  }
+  then = performance.now()
+}
+for (const key of ['reduceFlash', 'reduceShake'] as const) {
+  const input = get<HTMLInputElement>('#' + key)
+  input.checked = prefs[key]
+  input.onchange = () => {
+    prefs[key] = input.checked
+    save()
+  }
+}
 function progress(percent: number, text: string) {
   stage.textContent = text
   get('#percent').textContent = Math.round(percent) + '%'
@@ -71,9 +95,11 @@ function settings() {
   }
   document.exitPointerLock?.()
   modal.showModal()
+  syncPause()
 }
 get('#settings').onclick = settings
 modal.onclose = () => {
+  syncPause()
   if (explorer) {
     explorer.locked = false
     explorer.capture()
@@ -81,6 +107,7 @@ modal.onclose = () => {
 }
 addEventListener('keydown', (e) => {
   if (modal.open) return
+  loop?.key(e)
   if (e.code === 'F3') {
     e.preventDefault()
     debug.hidden = !debug.hidden
@@ -114,6 +141,7 @@ async function main() {
   architecture(k, s, plants)
   const { mixer, gates } = facilities(k, plants)
   const water = waterfront(k, s, plants)
+  const targets = terminals(k)
   k.seal()
   const comet = new Comet(k)
 
@@ -129,8 +157,11 @@ async function main() {
   })
   physics.reset()
   const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs, vehicle))
+  const game = (loop = new Loop(control, renderer, targets))
+  const effects = new Aftermath(renderer, k, hero, sky.alarm, prefs)
   let timer = 0
   control.onMode = () => {
+    if (control.mode === 'walk') game.clock.begin()
     hint.hidden = true
     clearTimeout(timer)
     get('#skip').hidden = control.mode !== 'intro'
@@ -145,8 +176,8 @@ async function main() {
   }
   progress(90, 'Lighting scene')
   await afterPaint()
-  let then = performance.now(),
-    start = then,
+  then = performance.now()
+  let start = then,
     frames = 0,
     handle = 0
   function frame(now: number) {
@@ -155,15 +186,28 @@ async function main() {
     if (!manual) render(dt)
     handle = requestAnimationFrame(frame)
   }
+  function advance(dt: number) {
+    if (game.clock.paused) return
+    game.update(dt, k.time.value)
+    if (game.clock.phase === 'intro') {
+      k.time.value += dt
+      mixer.update(dt)
+    } else {
+      k.time.value = game.clock.worldTime
+      mixer.setTime(k.time.value)
+    }
+  }
   function render(dt: number) {
-    if (!modal.open) control.update(dt, k.time.value)
-    k.time.value += Math.min(dt, 0.1)
-    mixer.update(dt)
+    advance(dt)
+    const flash = effects.sample(game.clock)
+    game.display(effects.rock.body.visible ? effects.rock.body.position : null, flash)
     k.lod(camera.position, quality[prefs.preset].range)
     water(prefs.preset === 'Low')
     sky.update()
     signals()
     renderer.draw(hero)
+    effects.restoreCamera()
+    if (prefs.sound && !game.clock.paused) audio.warnings?.update(game.clock)
     audio.update(camera.position)
     const now = performance.now()
     frames++
@@ -207,10 +251,26 @@ async function main() {
     }
   }
   let manual = false
-  document.addEventListener('visibilitychange', () => {
-    then = performance.now()
-    control.clear()
-  })
+  const events = new AbortController()
+  const options = { signal: events.signal }
+  document.addEventListener('visibilitychange', syncPause, options)
+  window.addEventListener(
+    'blur',
+    () => {
+      focused = false
+      syncPause()
+    },
+    options,
+  )
+  window.addEventListener(
+    'focus',
+    () => {
+      focused = true
+      syncPause()
+    },
+    options,
+  )
+  syncPause()
   frame(then)
   progress(100, 'Ready')
   await afterPaint()
@@ -235,6 +295,9 @@ async function main() {
         k,
         hero,
         audio,
+        game,
+        effects,
+        advance,
         render,
         pause: (value: boolean) => {
           manual = value
@@ -242,6 +305,7 @@ async function main() {
       },
     })
   function dispose() {
+    events.abort()
     cancelAnimationFrame(handle)
     mixer.stopAllAction()
     mixer.uncacheRoot(mixer.getRoot())

@@ -1,0 +1,109 @@
+import type { Timeline } from './Timeline'
+
+const ramp = (x: number) => Math.min(1, Math.max(0, x))
+const decay = (t: number, rate: number) => (t < 0 ? 0 : Math.exp(-rate * t))
+
+// Six continuous sources with envelopes sampled from the loop clock. No queued
+// explosions survive a skip, pause or successful interception.
+export class Warnings {
+  private siren: OscillatorNode
+  private low: OscillatorNode
+  private ping: OscillatorNode
+  private sweep: BiquadFilterNode
+  readonly buses: GainNode[] = []
+  constructor(
+    private ctx: BaseAudioContext,
+    noise: AudioBuffer,
+  ) {
+    const bus = () => {
+      const b = ctx.createGain()
+      b.gain.value = 0
+      b.connect(ctx.destination)
+      this.buses.push(b)
+      return b
+    }
+    const tone = (type: OscillatorType) => {
+      const o = ctx.createOscillator()
+      o.type = type
+      o.connect(bus())
+      o.start()
+      return o
+    }
+    const wind = (freq: number, quality: number) => {
+      const n = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter()
+      n.buffer = noise
+      n.loop = true
+      filter.type = 'bandpass'
+      filter.frequency.value = freq
+      filter.Q.value = quality
+      n.connect(filter).connect(bus())
+      n.start()
+      return filter
+    }
+    this.siren = tone('triangle')
+    this.low = tone('sine')
+    this.ping = tone('sine')
+    wind(84, 0.68)
+    wind(1670, 0.85)
+    this.sweep = wind(480, 3.8)
+  }
+  stop(at = this.ctx.currentTime) {
+    for (const b of this.buses) b.gain.setTargetAtTime(0, at, 0.014)
+  }
+  update(l: Timeline, at = this.ctx.currentTime) {
+    if (l.paused || l.phase === 'intro' || l.phase === 'respawning' || l.finished) return this.stop(at)
+    const t = l.elapsed
+    let alarm = 0,
+      bass = 0,
+      tick = 0,
+      rumble = 0,
+      hiss = 0,
+      sweep = 0,
+      lowHz = 56,
+      sweepHz = 520
+    if (l.phase === 'playing') {
+      alarm = 0.032 * ramp((t - 20) / 3) * (0.68 + 0.32 * Math.sin(2 * t)) * ramp((60 - t) / 5)
+      const approach = ramp((t - 47) / 13)
+      const blast = t >= 40 ? decay((t - 40) % 4.4, 2.85) : 0
+      bass = 0.067 * approach + 0.064 * blast
+      lowHz = 46 + 7 * Math.sin(2.6 * t) + approach * 19
+      tick = t >= 50 ? 0.098 * decay(t % 1, 18) : 0
+      rumble = 0.68 * approach + 0.71 * blast
+      hiss = 0.064 * blast + 0.14 * approach ** 3
+      sweep = 0.115 * approach ** 2
+      sweepHz = 210 + 1200 * approach
+    } else if (l.phase === 'rewinding') {
+      const pulse = t % 1.18
+      bass = 0.244 * (decay(pulse, 10) + 0.7 * decay(pulse - 0.235, 14))
+      lowHz = 48 + 41 * decay(pulse, 13)
+      sweepHz = 134 + 1360 * (t / 6.4) ** 2
+      sweep = 0.23 * Math.sin((Math.PI * t) / 6.4)
+      rumble = 0.73 * Math.exp(-Math.abs(t - 3.98) * 1.68)
+      hiss = 0.13 * rumble
+    } else {
+      const win = l.phase === 'victory'
+      const hit = win ? t - 4.3 : t
+      const blast = decay(hit, 1.23),
+        launch = win ? ramp(t * 3) * ramp(4.3 - t) : 0
+      const debris = win ? 0 : decay(hit - 0.67, 1.15) * (0.42 + 0.25 * Math.sin(t * 35))
+      rumble = 1.7 * blast + 0.77 * launch + debris
+      hiss = 0.32 * decay(hit, 3) + 0.14 * launch + 0.13 * debris
+      bass = 0.24 * blast + 0.064 * launch
+      lowHz = 39 + 64 * decay(hit, 8) + 17 * launch
+      sweep = 0.32 * blast + 0.21 * launch
+      sweepHz = 240 + 430 * launch + 880 * decay(hit, 5)
+    }
+    this.siren.frequency.setTargetAtTime(491 - 142 * Math.cos(2 * t), at, 0.045)
+    this.low.frequency.setTargetAtTime(lowHz, at, 0.018)
+    this.ping.frequency.setTargetAtTime(t >= 57 ? 1180 : 900, at, 0.01)
+    this.sweep.frequency.setTargetAtTime(sweepHz, at, 0.024)
+    const b = this.buses
+    b[0].gain.setTargetAtTime(alarm, at, 0.04)
+    b[1].gain.setTargetAtTime(bass, at, 0.011)
+    b[2].gain.setTargetAtTime(tick, at, 0.007)
+    b[3].gain.setTargetAtTime(rumble, at, 0.018)
+    b[4].gain.setTargetAtTime(hiss, at, 0.014)
+    b[5].gain.setTargetAtTime(sweep, at, 0.021)
+  }
+}

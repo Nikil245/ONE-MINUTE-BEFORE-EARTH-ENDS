@@ -1,5 +1,9 @@
 # T−60 development roadmap
 
+## Current build
+
+[Phase 3B](PHASE_3B_PROGRESS.md) delivered interaction and the playable Comet. [Phase 4](PHASE_4_PROGRESS.md) integrates the active minute, asteroid, reversible destruction, persistence, two exterior kiosks and the Humanity Saved ending. The older phase estimates below record the initial proposal. Later missions and interiors remain open.
+
 ## Phase 2 review
 
 Phase 1 established the approved city, menu and aerial introduction. Phase 2 integrates the skinned protagonist, a 3.73 m orbit camera, ten animation states and movement audio. Start with the [gameplay recording](recordings/phase-2-gameplay.mp4) and [review gallery](PHASE_2.md).
@@ -11,7 +15,7 @@ Outstanding polish and validation
 - Test an integrated GPU and other desktop browsers, and profile a long traversal. Revisit draw distance, shadow refresh and planar reflections with those results. Check audio balance on speakers.
 - Review the character silhouette and turn speed. Check hand clearance, ankle contact on curbs and shoulder straps during fast direction changes.
 
-## Future milestones
+## Original milestone estimates
 
 | Phase | Scope after review |
 | --- | --- |

@@ -31,7 +31,7 @@ void main(){
   cloudColor+=vec3(1.,.58,.31)*pow(light,8.)*(1.-smoothstep(.557,.648,density));
   sky=mix(sky,cloudColor,mask*.94);
   sky+=vec3(1.,.431,.094)*(.091/(falloff+.03)+4.*exp(-falloff*26.));
-  sky=mix(sky,sky*vec3(1.35,.37,.27),alarm);
+  sky=mix(sky,sky*vec3(1.16,.245,.139)+vec3(.14,.012,.006),alarm);
   sky+=vec3(13.,10.,6.)*(1.-smoothstep(.024,.028,falloff));
   gl_FragColor=vec4(sky,1.);
   #include <tonemapping_fragment>
