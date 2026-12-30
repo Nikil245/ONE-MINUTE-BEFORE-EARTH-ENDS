@@ -42,7 +42,7 @@ export class Aftermath {
   private transform = new T.Object3D()
   constructor(
     private r: Renderer,
-    k: Kit,
+    private k: Kit,
     private hero: Character,
     private alarm: { value: number },
     private prefs: Preferences,
@@ -171,9 +171,10 @@ export class Aftermath {
       t = l.elapsed,
       c = this.r.camera
     const level = this.prefs.preset === 'High' ? 3 : this.prefs.preset === 'Medium' ? 2 : 1
-    const impact = phase === 'impact',
+    const vault = l.ending === 'bunker'
+    const impact = phase === 'impact' || (vault && t >= 3 && t < 6.2),
       back = phase === 'rewinding',
-      win = phase === 'victory'
+      win = l.ending === 'humanity' || l.ending === 'break-loop'
     const damage = l.damage,
       time = l.approach
     if (phase === 'respawning') this.wake(t)
@@ -189,13 +190,14 @@ export class Aftermath {
       c.updateProjectionMatrix()
     }
     if (time || this.lastTime || win || this.rock.body.visible) {
-      this.rock.sample(time, damage, win ? t : -1, level, this.smoke, this.fire)
+      this.rock.sample(win ? l.launchTime : time, damage, win ? t : -1, level, this.smoke, this.fire)
       this.missile.sample(win ? t : -1, c, level, this.smoke, this.fire)
       this.rain(time + damage, level)
       this.damage.sample(damage, level, this.smoke, this.fire)
       this.smoke.flush()
       this.fire.flush()
     }
+    this.k.broadcast.value = s(time, 15, 16) * (this.prefs.reduceFlash ? 1 : 0.95 + 0.05 * Math.cos(time * 5))
     this.lastTime = win ? 1 : time
     this.rotation.copy(c.quaternion)
     const alarm = (this.alarm.value = 0.26 * s(time, 20, 40) + 0.74 * s(time, 30, 56))
@@ -221,7 +223,7 @@ export class Aftermath {
     this.flash =
       intensity *
       (impact
-        ? Math.max(0.82 * Math.exp(-t * 5), s(t, 3.23, 3.6))
+        ? Math.max(0.82 * Math.exp(-damage * 5), l.final ? 0 : s(damage, 3.23, 3.6))
         : back
           ? 1 - s(t, 0.18, 0.87)
           : win

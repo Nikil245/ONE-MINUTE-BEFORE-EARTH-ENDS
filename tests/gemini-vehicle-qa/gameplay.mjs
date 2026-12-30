@@ -552,17 +552,24 @@ export async function gameplay() {
   sim(6, ['KeyW', 'KeyH'])
   await new Promise((resolve) => setTimeout(resolve, 100))
   const audible = graph.engine.gain.value > 0.01 && graph.horn.gain.value > 0.01
+  const parkedAt = car.root.position.clone()
   press('Tab')
   press('KeyR')
-  const modalReset = restored()
+  const protectedDrive = dialog.open && c.locked && c.mode === 'driving' && car.root.position.equals(parkedAt)
   audio.enable(false)
   await new Promise((resolve) => setTimeout(resolve, 100))
   const muted = audio.audio.state === 'suspended'
   audio.enable(true)
+  const stillPaused = audio.audio.state === 'suspended'
+  const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
+  dialog.close()
+  await closed
+  press('KeyR')
+  const modalReset = protectedDrive && stillPaused && restored()
   await new Promise((resolve) => setTimeout(resolve, 150))
   check(
     'RST-07',
-    'One engine graph, horn, mute and settings reset',
+    'One engine graph, horn, mute and reset only after closing Settings',
     stable &&
       modalReset &&
       audible &&
@@ -571,6 +578,5 @@ export async function gameplay() {
       graph.horn.gain.value < 0.001,
     [stable, modalReset, audible, muted],
   )
-  dialog.close()
   return checks
 }

@@ -96,7 +96,8 @@ try {
     await key('Space')
     await key('F3')
     await wait(1000)
-    assert.match(await page.locator('#debug').textContent(), /FPS/)
+    assert.ok(await page.locator('#debug').isHidden())
+    assert.ok(await page.locator('#clock').isVisible())
     assert.ok(await page.locator('#title').isHidden())
     assert.ok(await page.evaluate(() => window.review === undefined))
   } else {

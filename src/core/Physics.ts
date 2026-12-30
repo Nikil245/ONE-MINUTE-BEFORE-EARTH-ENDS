@@ -32,6 +32,7 @@ export class Physics {
   private cameraShape = new RAPIER.Ball(0.17)
   private vertical = 0
   private previous = new T.Vector3()
+  sublevel = false
   grounded = false
   speed = 0
   feet = new T.Vector3()
@@ -232,7 +233,7 @@ export class Physics {
     this.feet.add(move)
     this.player.setNextKinematicTranslation({ x: this.feet.x, y: this.feet.y + 0.88, z: this.feet.z })
     this.world.step()
-    return this.feet.y < -4
+    return this.feet.y < (this.sublevel ? -20 : -4)
   }
   sample(alpha: number, out: T.Vector3) {
     return out.copy(this.previous).lerp(this.feet, alpha)

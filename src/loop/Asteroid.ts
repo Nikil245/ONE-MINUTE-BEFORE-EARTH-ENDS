@@ -2,6 +2,7 @@ import * as T from 'three'
 import shader from '../shaders/asteroid.glsl?raw'
 import { noise, seed, type Particles } from './Particles'
 const { smoothstep: s } = T.MathUtils
+const intercept = new T.Vector3(-19, 146, -235)
 export class Asteroid {
   readonly body: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
   constructor(scene: T.Scene) {
@@ -42,14 +43,14 @@ export class Asteroid {
     const dive = s(time, 53, 60)
     const age = win ? time + flight : time + damage
     const reveal = win ? 1 - s(flight, 4.23, 4.45) : s(time, 10, 14) * (1 - s(damage, 0, 0.47))
-    const radius = (win ? 26 : 8 + 17 * progress + 9 * dive) * reveal
-    if (win) p.set(-19, 146, -235)
-    else
-      p.set(
-        -11 * (1 - progress),
-        170 - 103 * progress - 42 * dive - 38 * damage,
-        -494 + 285 * progress + 69 * dive,
-      )
+    const travel = s(flight, 0, 4.25)
+    const radius = T.MathUtils.lerp(8 + 17 * progress + 9 * dive, 26, travel) * reveal
+    p.set(
+      -11 * (1 - progress),
+      170 - 103 * progress - 42 * dive - 38 * damage,
+      -494 + 285 * progress + 69 * dive,
+    )
+    if (win) p.lerp(intercept, travel)
     m.visible = radius > 0.01
     if (!m.visible) return
     m.scale.setScalar(radius)

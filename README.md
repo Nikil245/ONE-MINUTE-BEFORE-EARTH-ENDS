@@ -4,7 +4,13 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
-**Phase 4 is playable.** You have 60 seconds from the moment you take control. Pass the fountain, turn east at Park North and use **E** at the Meridian Research kiosk. The defense code stays with you when time reverses. Reach Coastal Defense to the west and press **E** at the launch kiosk before impact.
+**Phase 5 has four endings.** Press **J** to open the Discovery Journal, follow a lead or start a fresh adventure. Each discovery survives the next impact. Unseen endings stay hidden until you find them.
+
+[Phase 5 routes, gameplay recordings and tests • spoilers](docs/PHASE_5_PROGRESS.md) · [Preview the journal](docs/screenshots/phase-5/unexplored.jpg)
+
+**Your first loop**
+
+You have 60 seconds from the moment you take control. Pass the fountain, turn east at Park North and use **E** at the Meridian Research kiosk. The defense code stays with you when time reverses. Reach Coastal Defense to the west and press **E** at the launch kiosk before impact.
 
 [Watch failure, reversal and victory](docs/recordings/phase-4.mp4) · [Phase 4 gallery, routes and results](docs/PHASE_4_PROGRESS.md)
 
@@ -37,19 +43,20 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | L | Hold while standing to look up |
 | Shift | Sprint or fly faster |
 | Mouse | Rotate. Click to recapture after Escape, or drag if pointer lock is unavailable. |
-| F2 | Toggle flight and return to the player position |
+| F2 in development | Toggle flight and return to the player position |
 | E | Use a terminal, enter the Comet or exit below 0.65 m/s. If the driver door is blocked, use the passenger side for the return trip. |
 | W / S in car | Accelerate / brake, then hold to reverse |
 | A / D · Space in car | Steer · Handbrake |
 | Mouse · F · H in car | Orbit · Toggle headlights · Hold horn |
 | E or Space / Q | Ascend / descend in flight |
-| F3 | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
+| F3 in development | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
 | R | Return the player and Comet to their Central Park spawns without extending the clock |
 | Space during a repeat rewind | Skip to the fountain |
-| Enter after victory | Play again with a fresh loop counter and clues |
+| Enter after an ending | Replay from Loop 01. Restart mission resets launch authorization after Humanity Saved. Continue with memories keeps the current discoveries and increments the loop. |
+| J | Pause to review clues, pin a destination or start fresh. Clearing progress requires confirmation. |
 | Tab | Open settings for graphics, mouse sensitivity, sound, camera shake and flash intensity |
 
-Follow the north walk past the coupe to Bridge Avenue. Go east on Park North for Meridian Research or west for Coastal Defense. Find houses in the south and the promenade around the perimeter. Buildings have exterior geometry only. The far shore is scenery, and the playable bridge ends at a road closure.
+Follow the north walk past the coupe to Bridge Avenue. Go east on Park North for Meridian Research or west for Coastal Defense. Find houses in the south and the promenade around the perimeter. Look for a way into the secured research facility. The far shore is scenery, and the playable bridge ends at a road closure.
 
 ## Build and verify
 
@@ -59,7 +66,7 @@ npm run build
 npm run preview
 ```
 
-Preview serves `dist/` at [port 4173](http://localhost:4173/). Use an HTTP server for modules and assets. The game needs no browser extension or installation. The production files exclude reference media, screenshots and QA hooks.
+Preview serves `dist/` at [port 4173](http://localhost:4173/). Use an HTTP server for modules and assets. The game needs no browser extension or installation. Production excludes Gemini reference media, debug controls and QA hooks. Three local game captures appear as photographs in the story.
 
 With the dev server running, the following commands use Playwright Core and a local Chrome binary. Set `CHROME` to your browser path if it differs from `/usr/bin/google-chrome`. The default QA URL is `http://127.0.0.1:5173/`. Use `STILLS=1 npm run test:player` to refresh the Phase 2 gallery. `T60_STILLS=/tmp/city npm run test:browser` sends the wider city checks to a separate directory and preserves the Phase 1 gallery.
 
@@ -69,6 +76,12 @@ npm run test:player
 node tests/gemini-vehicle-qa/run-all.mjs
 WITH_PREVIEW=1 node tests/gemini-qa/run-all.mjs
 node tests/phase-4/gameplay.mjs
+node tests/phase-5/gameplay.mjs
+node tests/phase-5/regression.mjs
+node tests/phase-5/preview.mjs  # Preview on 4173
+node tests/phase-5/production-route.mjs  # Both servers, steady 60 Hz
+node tests/phase-5/profile.mjs  # Scene timings with an idle GPU
+node scripts/record-endings.mjs  # Replaces Phase 5 recordings only
 node scripts/profile-loop.mjs
 node scripts/record-loop.mjs  # Replaces Phase 4 capture and gallery
 node scripts/profile-vehicle.mjs

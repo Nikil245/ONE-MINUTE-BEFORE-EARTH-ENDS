@@ -227,12 +227,13 @@ export async function runGroupA({ url = DEFAULT_URL, previewUrl = null } = {}) {
           const prod = await p.evaluate(() => ({
             hasReview: typeof window.review !== 'undefined',
             titleHidden: document.querySelector('#title').hidden,
-            debugText: document.querySelector('#debug').textContent,
+            debugHidden: document.querySelector('#debug').hidden,
+            running: !document.querySelector('#clock').hidden,
           }))
           assert.equal(prod.hasReview, false, 'Production build must strip window.review')
           assert.equal(prod.titleHidden, true)
-          assert.match(prod.debugText, /FPS/, 'F3 diagnostics should display FPS in production')
-          assert.match(prod.debugText, /14 resources loaded/, 'All 14 resources should load in production')
+          assert.equal(prod.debugHidden, true, 'Production must ignore F3')
+          assert.equal(prod.running, true, 'The countdown must still be running after launch')
           assert.deepEqual(previewSession.telemetry.consoleErrors, [])
           assert.deepEqual(previewSession.telemetry.pageErrors, [])
           assert.deepEqual(previewSession.telemetry.failedResponses, [])

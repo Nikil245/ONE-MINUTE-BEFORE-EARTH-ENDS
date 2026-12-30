@@ -51,6 +51,7 @@ export class Explorer {
   cinematic = false
   inactive = false
   locked = false
+  onReset = () => {}
   onMode = () => {}
   constructor(
     private camera: T.PerspectiveCamera,
@@ -83,9 +84,8 @@ export class Explorer {
     addEventListener(
       'keydown',
       (e) => {
-        if (this.cinematic || this.inactive || this.mode === 'title') return
+        if (this.locked || this.cinematic || this.inactive || this.mode === 'title') return
         if (e.code === 'KeyR' && this.mode !== 'intro' && !e.repeat) return this.reset()
-        if (this.locked) return
         if (
           ['Space', 'F2', 'Enter'].includes(e.code) ||
           (e.ctrlKey && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code))
@@ -113,7 +113,7 @@ export class Explorer {
           this.interactions.trigger()
           return
         }
-        if (e.code === 'F2') {
+        if (import.meta.env.DEV && e.code === 'F2') {
           if (this.mode === 'free') {
             this.mode = 'walk'
             this.jump = false
@@ -185,7 +185,22 @@ export class Explorer {
     this.capture()
     this.onMode()
   }
+  lift(at: T.Vector3, underground: boolean) {
+    this.clear()
+    this.physics.sublevel = underground
+    this.physics.reset(at)
+    this.physics.step(this.velocity, false)
+    this.heading = underground ? Math.PI : 0
+    this.yaw = this.desired.x = underground ? 0 : Math.PI
+    this.pitch = this.desired.y = cfg.pitch
+    this.focus.copy(this.physics.feet)
+    this.focus.y += cfg.target
+    this.accumulator = this.jumpTime = this.airTime = this.turning = 0
+    this.update(0, 0)
+  }
   reset() {
+    this.onReset()
+    this.physics.sublevel = false
     this.vehicle.reset()
     this.interactions.finish()
     this.mode = 'walk'
@@ -259,7 +274,10 @@ export class Explorer {
       return
     }
     this.yaw = T.MathUtils.damp(this.yaw, this.desired.x, 19, dt)
-    const tilt = this.mode === 'walk' ? this.skyLift * (this.keys.has('KeyL') ? 0.265 : 0.072) : 0
+    const tilt =
+      this.mode === 'walk' && !this.physics.sublevel
+        ? this.skyLift * (this.keys.has('KeyL') ? 0.265 : 0.072)
+        : 0
     this.pitch = T.MathUtils.damp(
       this.pitch,
       Math.min(this.mode === 'walk' ? 0.34 : 1.18, this.desired.y + tilt),

@@ -1,3 +1,7 @@
+import { journal } from './ui/Journal'
+import { lab } from './world/Lab'
+import { vault } from './world/Vault'
+import { Secrets } from './loop/Secrets'
 import { Aftermath } from './loop/Aftermath'
 import { Loop } from './loop/Loop'
 import { terminals } from './loop/Terminals'
@@ -40,6 +44,7 @@ function syncPause() {
   if (!explorer || !loop) return
   explorer.inactive = !focused || document.hidden
   loop.clock.paused = explorer.inactive || modal.open
+  audio.setPaused(loop.clock.paused)
   if (loop.clock.paused) {
     explorer.clear()
     explorer.physics.speed = 0
@@ -87,6 +92,7 @@ get('#audio').onclick = sound.onchange = () => {
   prefs.sound = !prefs.sound
   save()
 }
+let showJournal: (() => void) | undefined
 function settings() {
   if (modal.open) return
   if (explorer) {
@@ -99,32 +105,50 @@ function settings() {
 }
 get('#settings').onclick = settings
 modal.onclose = () => {
+  modal.querySelector('form')!.hidden = false
+  get('#journal').hidden = true
   syncPause()
   if (explorer) {
     explorer.locked = false
     explorer.capture()
   }
 }
-addEventListener('keydown', (e) => {
-  if (modal.open) return
-  loop?.key(e)
-  if (e.code === 'F3') {
-    e.preventDefault()
-    debug.hidden = !debug.hidden
-  }
-  if (!title.hidden) {
-    if (e.code === 'Enter' && !enter.hidden && document.activeElement === document.body) {
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      enter.click()
+const events = new AbortController()
+addEventListener(
+  'keydown',
+  (e) => {
+    if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) {
+      if (modal.open && !get('#journal').hidden) modal.close()
+      else if (!modal.open) showJournal?.()
+      return
     }
-  } else if (e.code === 'Tab') {
-    e.preventDefault()
-    settings()
-  }
-})
+    if (modal.open) return
+    loop?.key(e)
+    if (import.meta.env.DEV && e.code === 'F3') {
+      e.preventDefault()
+      debug.hidden = !debug.hidden
+    }
+    if (!title.hidden) {
+      if (e.code === 'Enter' && !enter.hidden && document.activeElement === document.body) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        enter.click()
+      }
+    } else if (e.code === 'Tab') {
+      e.preventDefault()
+      settings()
+    }
+  },
+  { signal: events.signal },
+)
 const afterPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 async function main() {
+  if (!document.createElement('canvas').getContext('webgl2')) {
+    stage.textContent = 'Enable WebGL2 and hardware acceleration, then reload.'
+    get('#percent').hidden = true
+    return
+  }
+  if (matchMedia('(pointer: coarse)').matches) get('.genre').textContent = 'Keyboard and mouse required'
   const { Physics } = await assets.load((p) => progress(70 * p, 'Loading assets'))
   progress(72, 'Building city')
   await afterPaint()
@@ -139,9 +163,12 @@ async function main() {
   progress(79, 'Building districts')
   await afterPaint()
   architecture(k, s, plants)
-  const { mixer, gates } = facilities(k, plants)
+  const site = facilities(k, plants)
+  const { mixer, gates } = site
   const water = waterfront(k, s, plants)
   const targets = terminals(k)
+  const shelter = vault(k)
+  const research = lab(k)
   k.seal()
   const comet = new Comet(k)
 
@@ -158,20 +185,22 @@ async function main() {
   physics.reset()
   const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs, vehicle))
   const game = (loop = new Loop(control, renderer, targets))
+  const secrets = new Secrets(game, control, shelter, hero, research, site)
+  showJournal = journal(game, modal, settings)
+  get('#openJournal').hidden = false
   const effects = new Aftermath(renderer, k, hero, sky.alarm, prefs)
-  let timer = 0
+  let taught = false
   control.onMode = () => {
     if (control.mode === 'walk') game.clock.begin()
     hint.hidden = true
-    clearTimeout(timer)
     get('#skip').hidden = control.mode !== 'intro'
-    if (control.mode === 'free' || control.mode === 'walk') {
+    if (control.mode === 'free' || (control.mode === 'walk' && !taught && game.clock.number === 1)) {
       hint.textContent =
         control.mode === 'free'
           ? 'Free camera   /   E ↑    Q ↓    F2  Return'
-          : 'WASD  Jog   ·   Ctrl  Walk   ·   Shift  Sprint   ·   Space  Jump   ·   Tab  Settings'
+          : 'WASD Move  ·  Shift Sprint  ·  Space Jump  ·  E Interact / Drive  ·  L Look up  ·  J Journal  ·  Tab Settings'
+      if (control.mode === 'walk') taught = true
       hint.hidden = false
-      timer = window.setTimeout(() => (hint.hidden = true), 3600)
     }
   }
   progress(90, 'Lighting scene')
@@ -181,7 +210,7 @@ async function main() {
     frames = 0,
     handle = 0
   function frame(now: number) {
-    const dt = document.hidden ? 0 : Math.max(0, (now - then) / 1000)
+    const dt = document.hidden ? 0 : Math.min(0.25, Math.max(0, (now - then) / 1000))
     then = now
     if (!manual) render(dt)
     handle = requestAnimationFrame(frame)
@@ -199,7 +228,9 @@ async function main() {
   }
   function render(dt: number) {
     advance(dt)
+    if (control.mode === 'walk' && game.clock.elapsed >= 7) hint.hidden = true
     const flash = effects.sample(game.clock)
+    secrets.sample(renderer)
     game.display(effects.rock.body.visible ? effects.rock.body.position : null, flash)
     k.lod(camera.position, quality[prefs.preset].range)
     water(prefs.preset === 'Low')
@@ -251,7 +282,6 @@ async function main() {
     }
   }
   let manual = false
-  const events = new AbortController()
   const options = { signal: events.signal }
   document.addEventListener('visibilitychange', syncPause, options)
   window.addEventListener(
@@ -272,6 +302,7 @@ async function main() {
   )
   syncPause()
   frame(then)
+  secrets.prepare(renderer)
   progress(100, 'Ready')
   await afterPaint()
   loader.hidden = true
@@ -297,6 +328,7 @@ async function main() {
         audio,
         game,
         effects,
+        secrets,
         advance,
         render,
         pause: (value: boolean) => {
@@ -320,7 +352,7 @@ async function main() {
     (e) => {
       if (!e.persisted) dispose()
     },
-    { once: true },
+    { once: true, signal: events.signal },
   )
   if (import.meta.hot) import.meta.hot.dispose(dispose)
 }

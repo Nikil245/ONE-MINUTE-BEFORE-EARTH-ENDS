@@ -65,14 +65,35 @@ function billboard(k: Kit, y: number, d: number, variant: number) {
   const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
   const panel = standard({ map, emissiveMap: map, emissive: 0x898989 })
+  const alert = c.cloneNode() as HTMLCanvasElement
+  const ink = alert.getContext('2d')!
+  ink.fillStyle = '#b5090a'
+  ink.fillRect(0, 0, 768, 360)
+  ink.strokeStyle = ink.fillStyle = '#fff2da'
+  ink.lineWidth = 9
+  ink.strokeRect(12, 12, 744, 336)
+  ink.stroke(new Path2D('M56 214 L133 75 L210 214 Z'))
+  ink.textAlign = 'center'
+  ink.font = '800 106px "Barlow Condensed"'
+  ink.fillText('!', 133, 196)
+  ink.fillText('EMERGENCY', 480, 183, 478)
+  ink.font = '800 76px "Barlow Condensed"'
+  ink.fillText('COLLISION IMMINENT', 384, 303, 690)
+  const warning = new T.CanvasTexture(alert)
+  warning.colorSpace = T.SRGBColorSpace
+  panel.userData.warning = warning
   panel.onBeforeCompile = (shader) => {
     shader.uniforms.clock = k.time
+    shader.uniforms.warning = { value: warning }
+    shader.uniforms.broadcast = k.broadcast
     shader.fragmentShader =
-      'uniform float clock;\n' +
+      'uniform float clock,broadcast; uniform sampler2D warning;\n' +
       shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         `
       #include <emissivemap_fragment>
+      diffuseColor.rgb*=1.-broadcast;
+      totalEmissiveRadiance=mix(totalEmissiveRadiance,texture2D(warning,vMapUv).rgb*vec3(2.6,1.4,1.1),broadcast);
       totalEmissiveRadiance+=.09*(1.-smoothstep(.0,.07,abs(vMapUv.y-fract(clock*.167))));
     `,
       )

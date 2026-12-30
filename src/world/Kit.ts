@@ -68,6 +68,7 @@ export class Kit {
   metal = standard({ roughness: 0.37, metalness: 0.56 })
   glass: T.MeshStandardMaterial
   light = new T.MeshBasicMaterial({ color: new T.Color(3.8, 3.45, 2.5) })
+  broadcast = { value: 0 }
   time = { value: 0 }
   constructor(
     public scene: T.Scene,

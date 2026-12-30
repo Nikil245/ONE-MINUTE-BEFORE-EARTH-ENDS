@@ -89,6 +89,8 @@ export function atmosphere(k: Kit) {
         }
       }
     }
+    // Weld the randomised final meridian without advancing the city seed.
+    points.copyWithin(n * (steps + 1) * 3, 0, (steps + 1) * 3)
     const geo = new T.BufferGeometry()
     geo.setIndex(indices)
     geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))

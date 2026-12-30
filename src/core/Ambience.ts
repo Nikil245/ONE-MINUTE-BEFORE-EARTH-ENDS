@@ -14,6 +14,13 @@ export class Ambience {
   private audio?: AudioContext
   private spray?: GainNode
   private surf?: GainNode
+  private paused = false
+  setPaused(paused: boolean) {
+    this.paused = paused
+    if (!this.enabled || !this.audio) return
+    if (paused) void this.audio.suspend()
+    else void this.audio.resume()
+  }
   enable(on: boolean) {
     this.enabled = on
     if (!on) {
@@ -23,11 +30,12 @@ export class Ambience {
       return
     }
     if (this.audio) {
-      void this.audio.resume()
+      if (!this.paused) void this.audio.resume()
       return
     }
     const ctx = (this.audio = new AudioContext())
     this.connect(ctx)
+    if (this.paused) void ctx.suspend()
   }
   connect(ctx: BaseAudioContext) {
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate)
@@ -48,7 +56,7 @@ export class Ambience {
       source.start()
       return gain
     }
-    this.warnings = new Warnings(ctx,buffer)
+    this.warnings = new Warnings(ctx, buffer)
     this.vehicleSound = new MotorSound(ctx, buffer)
     this.spray = band(1870)
     this.surf = band(198)
@@ -85,6 +93,11 @@ export class Ambience {
     this.levels(p, this.audio.currentTime)
   }
   levels(p: Vector3, t: number) {
+    if (p.y < -4) {
+      this.spray?.gain.setTargetAtTime(0, t, 0.09)
+      this.surf?.gain.setTargetAtTime(0, t, 0.09)
+      return
+    }
     this.spray?.gain.setTargetAtTime(0.097 / (1 + p.lengthSq() * 0.023), t, 0.19)
     const shore = Math.max(Math.abs(p.x), Math.abs(p.z)) - 150
     this.surf?.gain.setTargetAtTime(

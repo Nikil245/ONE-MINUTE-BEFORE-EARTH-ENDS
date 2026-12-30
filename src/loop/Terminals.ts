@@ -60,6 +60,17 @@ export function terminals(k: Kit) {
     const panel = new T.Mesh(new T.PlaneGeometry(1.06, 0.82), new T.MeshBasicMaterial({ map }))
     panel.position.set(x, 1.54, z + 0.31)
     k.scene.add(panel)
-    return anchor
+    let granted = false
+    return Object.assign(anchor, {
+      authorize(value: boolean) {
+        if (side < 0 || value === granted) return
+        granted = value
+        g.fillStyle = value ? '#116346' : '#0a2027'
+        g.fillRect(0, 288, 512, 102)
+        g.fillStyle = '#dbfff6'
+        g.fillText(value ? 'AUTHORIZED   /   4917' : 'ORBITAL TRACKING', 24, 348)
+        map.needsUpdate = true
+      },
+    })
   })
 }

@@ -164,6 +164,7 @@ export class Renderer {
         const m = o.material as T.Material
         resources.add(m)
         for (const v of Object.values(m)) if (v instanceof T.Texture) resources.add(v)
+        if (m.userData.warning instanceof T.Texture) resources.add(m.userData.warning)
         if (m instanceof T.ShaderMaterial)
           for (const u of Object.values(m.uniforms)) if (u.value instanceof T.Texture) resources.add(u.value)
       }

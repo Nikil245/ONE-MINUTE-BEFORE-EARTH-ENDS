@@ -73,6 +73,16 @@ export class Warnings {
       hiss = 0.064 * blast + 0.14 * approach ** 3
       sweep = 0.115 * approach ** 2
       sweepHz = 210 + 1200 * approach
+    } else if (l.ending === 'scientist') {
+      bass = 0.086 * (0.7 + 0.3 * Math.cos(t * 3))
+      sweep = 0.043 + 0.1 * decay(t % 4, 2)
+      sweepHz = 356 + 170 * Math.sin(t * 1.5)
+    } else if (l.ending === 'bunker') {
+      const seal = decay(t - 0.9, 4)
+      rumble = 0.26 * seal + 1.42 * decay(t - 3, 0.64) + 0.32 * decay(t - 6.2, 1.1)
+      bass = 0.16 * seal + 0.21 * decay(t - 3, 0.54)
+      lowHz = 39
+      hiss = t < 6.2 ? 0.21 * decay(t - 3, 2) : 0.032 * decay(t - 6.2, 0.6)
     } else if (l.phase === 'rewinding') {
       const pulse = t % 1.18
       bass = 0.244 * (decay(pulse, 10) + 0.7 * decay(pulse - 0.235, 14))

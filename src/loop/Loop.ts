@@ -1,3 +1,4 @@
+import { endings, clues } from './Endings'
 import * as T from 'three'
 import type { Explorer } from '../core/Explorer'
 import type { Renderer } from '../core/Renderer'
@@ -11,9 +12,11 @@ function text(el: Element, value: string) {
 
 export class Loop {
   readonly clock = new Timeline()
+  pin?: { name: string; position: T.Vector3 }
   private point = new T.Vector3()
   private until = 0
   private started = false
+  private summary = ''
   private play = (dt: number) => {
     // Preserve the entire active interval even on slow frames.
     while (dt > 1e-10) {
@@ -25,7 +28,7 @@ export class Loop {
   constructor(
     private control: Explorer,
     private renderer: Renderer,
-    private targets: T.Object3D[],
+    private targets: ReturnType<typeof import('./Terminals').terminals>,
   ) {
     const l = this.clock
     l.change = (phase) => this.change(phase)
@@ -33,12 +36,13 @@ export class Loop {
       control.interactions.register(i ? 'defense' : 'meridian', {
         anchor,
         radius: 2.9,
-        available: () => l.state === 'playing',
+        available: () => l.state === 'playing' && (i === 1 || !l.authorized),
         label: () =>
           i ? (l.authorized ? 'Launch interceptor' : 'Access defense terminal') : 'Read tracking data',
         activate: () => {
           if (!i) {
             l.discover()
+            control.interactions.hide()
             this.notify(
               'TRAJECTORY CONFIRMED   /   NORTH HARBOR   ·   CODE 4917',
               'Defense authorization acquired. Reach Coastal Defense.',
@@ -50,12 +54,19 @@ export class Loop {
         },
       }),
     )
+    get('continue').onclick = () => {
+      l.replay(true)
+      control.capture()
+    }
     get('replay').onclick = () => {
       l.replay()
       control.capture()
     }
   }
-  private notify(title: string, message: string) {
+  dismiss() {
+    this.until = 0
+  }
+  notify(title: string, message: string) {
     const line = document.createElement('small')
     line.textContent = title
     get('discovery').replaceChildren(line, message)
@@ -69,7 +80,7 @@ export class Loop {
       c.clear()
       c.vehicle.audio.motor?.stop()
       for (const key of ['notice', 'hint', 'speedometer']) get(key).hidden = true
-      if (phase === 'victory') document.exitPointerLock?.()
+      if (phase === 'victory' || this.clock.final) document.exitPointerLock?.()
     }
     if (phase === 'respawning' || phase === 'playing') {
       c.skyLift = 0
@@ -84,7 +95,11 @@ export class Loop {
       e.preventDefault()
       this.clock.skip()
     }
-    if (e.code === 'Enter' && this.clock.finished) {
+    if (
+      e.code === 'Enter' &&
+      this.clock.finished &&
+      !(document.activeElement instanceof HTMLButtonElement && !document.activeElement.closest('[hidden]'))
+    ) {
       e.preventDefault()
       get('replay').click()
     }
@@ -100,11 +115,24 @@ export class Loop {
     const l = this.clock,
       t = l.elapsed,
       phase = l.phase
+    this.targets[0].authorize(l.authorized)
+    const version = l.clues.size + '/' + l.endings.size
+    if (this.summary !== version) {
+      this.summary = version
+      const completion = l.endings.size + ' / ' + Object.keys(endings).length
+      text(get('found'), completion)
+      text(get('endJournal'), 'Journal   ' + completion)
+      text(get('memory'), ['J   JOURNAL', ...[...l.clues].map((id) => clues[id][0])].join('   ·   '))
+    }
     get('loop').hidden = phase === 'intro'
     if (phase === 'intro') return
     const live = phase === 'playing'
+    const memo = get('memory')
+    memo.hidden = !live
+
     const clock = get('clock')
-    clock.hidden = !live && phase !== 'impact'
+    clock.hidden = l.failed || (!live && phase !== 'impact')
+    get('final').hidden = !live || !l.final
     const sec = Math.ceil(l.remaining - 1e-9)
     text(clock.querySelector('strong')!, sec === 60 ? '01:00' : '00:' + pad(Math.max(0, sec)))
     text(clock.querySelector('span')!, pad(l.number))
@@ -124,13 +152,56 @@ export class Loop {
       caption.lastElementChild!,
       remember ? 'You remember.' : rewind ? '00:' + pad(Math.floor((t * 60) / 6.4)) : 'Interceptor launched',
     )
+    if (l.ending === 'scientist') {
+      caption.hidden = l.finished
+      text(
+        caption.firstElementChild!,
+        t < 4 ? 'PROJECT CHRONOS   /   PERSONAL LOG' : 'DR. ADRIAN VALE   /   LEAD PHYSICIST',
+      )
+      text(
+        caption.lastElementChild!,
+        t < 4
+          ? 'That’s my face. My signature.'
+          : t < 8
+            ? 'We built it together. I set it to repeat the last minute.'
+            : 'I kept the shutdown key. One last try.',
+      )
+    }
+    if (l.ending === 'break-loop' && t >= 6.45) {
+      caption.hidden = l.finished
+      text(caption.firstElementChild!, t < 10 ? 'PROJECT CHRONOS   /   OFFLINE' : 'T + 00:01')
+      text(caption.lastElementChild!, t < 10 ? 'Anchor signal lost' : 'The sun keeps moving.')
+    }
+    if (l.ending === 'bunker') {
+      caption.hidden = l.finished || (t >= 2.85 && t < 6.2)
+      text(caption.firstElementChild!, t < 3 ? 'CONTINUITY VAULT   /   −18 M' : 'EMERGENCY BAND   /   01')
+      text(caption.lastElementChild!, t < 3 ? 'Seal confirmed' : 'Is anyone still out there?')
+    }
     get('shorten').hidden = !(rewind && l.number > 1)
     get('ending').hidden = !l.finished
-    if (l.finished)
+    if (l.finished) {
+      get('continue').hidden = l.ending !== 'humanity'
+      text(
+        get('replay'),
+        l.failed ? 'Try again ↵' : l.ending === 'humanity' ? 'Restart mission ↵' : 'Play again ↵',
+      )
+    }
+    if (l.finished) text(get('ending').querySelector('small')!, l.failed ? 'NO REWIND' : 'ENDING UNLOCKED')
+    if (l.failed) {
+      text(get('ending').querySelector('h2')!, 'Timeline lost')
       text(
         get('ending').querySelector('p')!,
-        'Earth survived in ' + l.number + (l.number === 1 ? ' loop' : ' loops') + '.',
+        'The anchor went dark before you could launch. Try again with your memories intact.',
       )
+    }
+    if (l.finished && l.ending) {
+      const ending = endings[l.ending]
+      text(get('ending').querySelector('h2')!, ending.name)
+      text(
+        get('ending').querySelector('p')!,
+        ending.message || 'Earth survived in ' + l.number + (l.number === 1 ? ' loop' : ' loops') + '.',
+      )
+    }
     get('flash').style.opacity = String(flash)
     get('discovery').hidden = !live || t >= this.until
     const obj = get('objective'),
@@ -138,15 +209,40 @@ export class Loop {
       bearing = get('bearing')
     obj.hidden = marker.hidden = !live
     bearing.hidden = true
+    const comet = get('cometMarker')
+    comet.hidden = true
     if (!live) return
-    const target = this.targets[Number(l.authorized)].position
+    if (this.control.physics.sublevel) {
+      marker.hidden = true
+      text(obj.firstElementChild!, 'MERIDIAN   /   B1')
+      text(obj.lastElementChild!, l.canShutdown ? 'Disable the anchor' : 'Inspect the central console')
+      return
+    }
+    const pin = l.final ? undefined : this.pin
+    const target = pin?.position ?? this.targets[Number(l.authorized)].position
     const camera = this.renderer.camera
     camera.updateMatrixWorld()
     const pos =
       this.control.mode === 'driving' ? this.control.vehicle.car.root.position : this.control.physics.feet
+    const car = this.control.vehicle.car.root.position
+    const range = pos.distanceTo(car)
+    if (l.number <= 2 && this.control.mode === 'walk' && range > 3 && range <= 35) {
+      this.point.copy(car)
+      this.point.y += 2.15
+      this.point.project(camera)
+      if (Math.abs(this.point.x) < 0.92 && Math.abs(this.point.y) < 0.69 && Math.abs(this.point.z) < 1) {
+        comet.hidden = false
+        comet.style.left = 50 + 50 * this.point.x + '%'
+        comet.style.top = 50 - 50 * this.point.y + '%'
+      }
+    }
     const distance = Math.round(Math.hypot(pos.x - target.x, pos.z - target.z))
     text(obj.firstElementChild!, l.authorized ? '02    /    SAVE EARTH' : '01    /    DISCOVER THE TRUTH')
     text(obj.lastElementChild!, l.authorized ? 'Coastal Defense' : 'Meridian Research')
+    if (pin) {
+      text(obj.firstElementChild!, 'JOURNAL   /   LEAD')
+      text(obj.lastElementChild!, pin.name)
+    }
     this.point.copy(target)
     this.point.y += 1.25
     this.point.applyMatrix4(camera.matrixWorldInverse)

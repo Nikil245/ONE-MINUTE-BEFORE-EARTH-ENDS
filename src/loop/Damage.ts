@@ -12,8 +12,33 @@ export class Damage {
     1100,
   )
   private ring = new T.Mesh(
-    new T.TorusGeometry(1, 0.031, 8, 128),
-    new T.MeshBasicMaterial({ color: new T.Color(8, 3.1, 0.48), transparent: true, depthWrite: false }),
+    new T.SphereGeometry(1, 112, 44, 0, Math.PI * 2, 0, Math.PI / 2),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      blending: T.AdditiveBlending,
+      uniforms: { fade: { value: 1 } },
+      vertexShader: `
+        varying vec3 n, eye, local;
+        void main(){
+          local=position;
+          float ripple=.01*sin(position.x*31.)*cos(position.z*23.);
+          vec4 p=modelViewMatrix*vec4(position*(1.+ripple),1.);
+          eye=-p.xyz;
+          n=normalMatrix*normal;
+          gl_Position=projectionMatrix*p;
+        }`,
+      fragmentShader: `
+        varying vec3 n,eye,local;
+        uniform float fade;
+        void main(){
+          float rim=1.-abs(dot(normalize(n),normalize(eye)));
+          float dust=1.-smoothstep(.0,.36,local.y);
+          float a=.42*pow(rim,3.)+.18*dust;
+          gl_FragColor=vec4(3.5,1.66,.62,fade*a*smoothstep(.0,.08,local.y));
+        }`,
+    }),
   )
   private frame = new T.Object3D()
   private pivot = new T.Matrix4()
@@ -23,7 +48,6 @@ export class Damage {
   private dirty = new Set<T.InstancedMesh>()
   constructor(private k: Kit) {
     this.ring.renderOrder = 10
-    this.ring.rotation.x = Math.PI / 2
     this.ring.visible = this.debris.visible = false
     this.debris.frustumCulled = false
     for (let i = 0; i < 1100; i++)
@@ -36,12 +60,23 @@ export class Damage {
     this.previous = t
     this.ring.visible = this.debris.visible = t > 0
     const wave = 2 + 94 * t
-    this.ring.position.set(0, 5 + 16 * t, -140)
-    this.ring.scale.set(wave, wave, Math.min(wave, 50))
-    this.ring.material.opacity = 1 - s(t, 1.5, 2.75)
+    this.ring.position.set(0, 0, -140)
+    this.ring.scale.set(wave, wave * 0.67, wave)
+    this.ring.material.uniforms.fade.value = 1 - s(t, 1.5, 2.75)
     if (t > 0) {
       const size = 26 + 67 * (1 - Math.exp(-t * 4))
       fire.add(0, 16 + 26 * t, -140, size * 3, 15, 4.9, 0.76, 1 - s(t, 0.28, 2.5))
+      // Rolling cap, with cooling lobes pulled away from the rising core.
+      for (let i = 0; i < 22 * level; i++) {
+        const a = i * 2.4,
+          r = size * (0.4 + seed(i) * 0.24),
+          heat = 1 - s(t, 0.35, 2.4)
+        const x = Math.cos(a) * r,
+          z = Math.sin(a) * r - 140,
+          y = 13 + t * 34 + seed(i + 4) * 14
+        smoke.add(x, y, z, 19 + t * 14, 0.26 + 6 * heat, 0.095 + 1.4 * heat, 0.05 + 0.07 * heat, 0.84, a - t)
+        fire.add(x, y - 6, z, 32 + seed(i) * 22, 8, 2.4, 0.08, 0.6 * heat)
+      }
       for (let i = 0; i < 42 * level; i++) {
         const a = 2.4 * i,
           r = seed(i) * size * 0.51,
@@ -58,18 +93,18 @@ export class Damage {
           a + t * 0.42,
         )
       }
-      for (let i = 0; i < 98 * level; i++) {
+      for (let i = 0; i < 128 * level; i++) {
         const a = 2.4 * i,
           r = wave * (0.86 + 0.19 * seed(i))
         smoke.add(
           Math.cos(a) * r,
-          4 + seed(i + 3) * 8,
+          2 + seed(i + 3) ** 2 * 14,
           Math.sin(a) * r - 140,
-          15 + 26 * t,
+          (15 + 26 * t) * (0.72 + seed(i + 6) * 0.63),
           0.75,
           0.36,
           0.18,
-          0.6 * (1 - s(t, 1.15, 2.1)),
+          0.84 * (1 - s(t, 1.36, 2.47)),
           a,
         )
       }

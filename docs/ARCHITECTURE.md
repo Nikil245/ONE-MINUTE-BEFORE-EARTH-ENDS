@@ -2,15 +2,15 @@
 
 ## Start and update
 
-`src/main.ts` binds the HTML controls and starts one animation loop. The renderer draws the actual city behind the title. The development-only `window.review` handle lets the browser suite set free-camera poses and read instrumented state. Vite removes the handle in production.
+`src/main.ts` binds the HTML controls and starts one animation loop. The renderer draws the actual city behind the title. The development-only `window.review` handle lets the browser suite set free-camera poses and read instrumented state. Vite removes the handle and gates F2 and F3 behind development mode. A failed WebGL2 probe stops before renderer creation.
 
-`core/Assets.ts` starts three GLBs, eight texture maps, two font loads and a dynamic import that initializes Rapier WASM. These 14 completed jobs account for the first 70% of the loading indicator. Scene construction, batching and the first rendered frame drive the remaining milestones. Enter City becomes available after the frame. There are no runtime asset requests to third-party services.
+`core/Assets.ts` starts three GLBs, eight texture maps, two font loads and a dynamic import that initializes Rapier WASM. B1 separately loads three local gameplay photographs while the city is built. The original 14 completed jobs account for the first 70% of the loading indicator. Scene construction, batching and the first rendered frame drive the remaining milestones. Before Enter City appears, `Secrets.prepare` draws the two interiors into a temporary 4 × 4 half-float buffer. The GPU can compile the extra point-light shaders and upload monitor textures without stalling the first trip underground. The pass disposes its target and leaves the player camera in place. There are no runtime asset requests to third-party services.
 
 `core/Explorer.ts` owns the title, intro, walk, free-camera, entering, driving and exiting modes. The eight-second fly-in samples a Catmull–Rom spline with GSAP easing and a changing field of view. The last key and skip path derive the resting eye from the same spawn, aim height, pitch and boom. During descent the idle clip is sampled backward from the final phase offset, advancing toward the reset pose. Locomotion uses a normalized camera-relative target, bounded acceleration and braking, a fixed-step accumulator and interpolated feet. Yaw follows movement at up to 12 rad/s. Aim changes alone leave the player facing in place. Free mode leaves the player where they were. The settings dialog freezes camera input and clears held keys.
 
 `core/Physics.ts` owns one Rapier world and a 1.76 m kinematic capsule. Movement uses a 60 Hz timestep with gravity, ground snap, autostep, obstacle sliding and a grounded jump. A sphere sweep limits the boom immediately, then damping extends it when clear. The 0.17 m camera sphere excludes the capsule. The controller steps up 0.27 m, snaps down 0.24 m and treats slopes through 45° as climbable. A shallow downward probe prevents intermittent stalls against large flat paving slabs. Space initiates a 147 ms anticipation before a 5.8 m/s takeoff under 17.5 m/s² gravity.
 
-A fall below Y −4 signals Explorer to end the frame and use the same reset as R. The player and camera query separate collision groups at rails, the fountain and locked gates. A short horizontal foot sweep against vehicle bodies prevents edge lift during jumps. See [Phase 2.7](PHASE_2_7.md) for the measured heights, gate switches and vehicle regeneration commands.
+A surface fall below Y −4 or a B1 fall below Y −20 signals Explorer to end the frame and use the same reset as R. The player and camera query separate collision groups at rails, the fountain and locked gates. A short horizontal foot sweep against vehicle bodies prevents edge lift during jumps. See [Phase 2.7](PHASE_2_7.md) for the measured heights, gate switches and vehicle regeneration commands.
 
 ## Character and motion
 
@@ -31,30 +31,37 @@ See [the character workshop](PHASE_2.md) for authoring and reproduction details.
 
 ## The 60-second loop
 
-`loop/Timeline.ts` owns the clock. A single requestAnimationFrame in `main.ts` passes elapsed seconds through `Loop.update`. Explorer continues to own walking, free camera and Comet modes. The introduction ends when Explorer gives the player control. Settings, blur and hidden tabs pause the clock and clear held input. Resuming rebases the frame timestamp. Pausing preserves the current phase and the elapsed fraction of that phase.
+`loop/Timeline.ts` owns the clock. A single requestAnimationFrame in `main.ts` passes elapsed seconds through `Loop.update`. Explorer continues to own walking, free camera and Comet modes. The introduction ends when Explorer gives the player control. Settings, the journal, blur and hidden tabs pause the clock, suspend enabled audio and clear held input. Resuming rebases the frame timestamp. Pausing preserves the current phase and the elapsed fraction of that phase.
 
 | Phase | Duration | Transition |
 | --- | ---: | --- |
 | Intro | Menu + 8 s or skip | First transfer to walking starts the minute |
-| Playing | 60 active seconds | Zero starts impact once. A successful E press at Coastal Defense switches directly to victory |
-| Impact | 3.6 s | Freeze gameplay, cut to the northern avenue, collapse six buildings and brighten the screen |
+| Playing | 60 active seconds | Zero starts impact once. A valid launch, shelter entry or personal log starts its ending immediately |
+| Impact | 3.6 s | Freeze gameplay, cut to the northern avenue, collapse six buildings. With the anchor disabled, hold on failure until retry |
 | Rewinding | 6.4 s | Hold briefly, reverse the same impact samples, then reverse the approach. Space skips from the second rewind |
 | Respawning | 2 s | Increment the loop, restore Explorer and sample the hands and sky pose before releasing control |
-| Victory | 8 s then hold | Record the ending and wait for Play again or Enter |
+| Victory | 8–15 s then hold | Save the ending at entry, play its shots and wait for replay |
 
-Elapsed time crossing a boundary is split, with spare time passed to the next phase. The clock accepts long active frames. Explorer receives at most 100 ms per update and retains its fixed Rapier step. No delayed callback schedules impact. R and fall recovery reset actors within the current minute. They cannot add time or cancel a cinematic.
+Elapsed time crossing a boundary is split, with spare time passed to the next phase. Live frames cap at 250 ms. Tests and recordings can supply longer deterministic intervals. Explorer receives at most 100 ms per update and retains its fixed Rapier step. No delayed callback schedules impact. R and fall recovery reset actors within the current minute. They cannot add time or cancel a cinematic.
 
 ### Knowledge and interactions
 
 The two kiosks in `loop/Terminals.ts` stand outside the locked compounds at (±95, −33.6). Each screen has an independent interaction anchor in front of its collider. The existing grounded, range and line-of-sight checks apply. The HUD follows the next destination using a projected world marker with edge arrows. On foot, E reads the tracking data or launches the interceptor. The Meridian code is applied automatically at Coastal Defense.
 
-The versioned save keeps the loop number, discovered authorization and unlocked endings. Storage failures fall back to the current session. A reload starts a fresh minute with saved knowledge. Replay starts at Loop 01 with empty clues and preserves the ending collection. Actor transforms, destruction and the current phase are temporary.
+The key remains `t60.progress.v1`. Timeline validates and migrates the legacy loop number and the `clues` and `endings` arrays and adds `version: 2` and cumulative `total`. A legacy record has no prior replay history, so total starts at the saved loop number. Storage failure leaves a playable in-memory session. Replay starts Loop 01 and keeps discoveries. Restart mission after Humanity Saved clears active launch authorization, which the journal can recall. Continue with memories increments the current run counter. Fresh adventure clears the four ending slots, clues and counters after confirmation. Preferences are separate. A reload restarts the minute with the saved knowledge. Door poses, final-attempt state, waypoint pins and destruction are transient.
+
+### Story and sublevels
+
+- `loop/Endings.ts` stores IDs, text and durations. `Timeline` checks prerequisites, owns the final-attempt flag, and saves each outcome before entering victory. The failure hold is the end of impact and awards no ending. The final attempt never enters rewind. The lift is an immediate cut. Walking, entering and leaving the car all cost time.
+- `loop/Secrets.ts` registers the notice, briefcase, keypads, readers, lift and consoles using the same grounded sight checks as the kiosks. A reset clears opening timestamps, re-enables the real gate collider and restores the surface floor limit. `Explorer.lift` clears velocity, updates the capsule, resets interpolation and aligns the boom to face the destination. The player can return via the rear lift from B1.
+- `world/Sublevel.ts` batches repeated components by geometry and finish. `world/Vault.ts` and `world/Lab.ts` share these builders. Only the current underground set and its lights are visible. The lab has a floor, solid equipment banks, console and containment walls. Vault entry cuts directly to a sealed cinematic set. The same animated protagonist is framed in the room and on the rooftop. Replaying restores the normal controller pose.
+- `ui/Journal.ts` renders known clues, masked endings, progress and optional waypoints. The journal shares the Settings modal and pause path. No route in the production build needs a development control.
 
 ### Reversible rendering
 
 - `loop/Aftermath.ts` samples the current playhead for the light, fog, sky alarm, camera, falling ash, smoke and impact. Camera shake and procedural arm rotations are restored after rendering. The walking and driving camera controllers retain their own poses. Two settings independently reduce flashes and remove shake.
 - `loop/Asteroid.ts` displaces a subdivided icosahedron with seeded 3D simplex noise. `shaders/asteroid.glsl` combines warped cell boundaries, grain, glowing seams and rim heating in local coordinates. `loop/Particles.ts` uses two reusable billboard batches, a baked cloud density map and additive light. Presets vary emitted counts. The existing shadow atlas and detail ranges still follow the preset.
-- `world/Kit.ts` retains original matrices and instance indices only for six towers. `loop/Damage.ts` applies a delayed tilt and compression around each foundation, hides shattered panes and samples airborne glass, rubble, dust and a toroidal wave. Reversing the playhead restores the exact instance matrices. Colliders remain intact while input is frozen. No dynamic pile or city rebuild is required.
+- `world/Kit.ts` retains original matrices and instance indices only for six towers. `loop/Damage.ts` applies a delayed tilt and compression around each foundation, hides shattered panes and samples airborne glass, rubble, dust and a translucent, vertex-displaced blast dome. Reversing the playhead restores the exact instance matrices. Colliders remain intact while input is frozen. No dynamic pile or city rebuild is required.
 - `loop/Interceptor.ts` follows a quadratic path from the existing eastern silo at Coastal Defense to a high-altitude intercept. The launch shot, tracking shot and surviving skyline use the same renderer. `loop/Warnings.ts` drives six persistent sources from the shared audio context and noise buffer. The simulation clock sets their envelopes in either direction. Skips and pauses fade the active buses without scheduling new audio graphs.
 
 ## City plan
@@ -70,15 +77,20 @@ Each unit represents one metre. Y is up, negative Z faces the bridge, and X incr
 | Coastal Defense compound | −104, −52 |
 | Residential streets | Around ±104, 52 to 104 |
 | North promenade and bridge entry | 0, −150 |
+| Downtown notice | 35.45, −85.4 |
+| Quay blast doors | 78, −142.2 |
+| Lost property | 99, 71 |
+| Meridian gate and B1 readers | 107.89, −35.49 and 107.72, −43.72 |
+| Lab and vault floors at Y −18 | 111, −51 and 78, −144 |
 
-Keep the volumes under the two secured blocks free for future interiors. The silo covers, shutters, badge reader, security gate and radar are exterior scenery. The far skyline and mountains form a backdrop.
+The research shutter and gate arm animate on access, and the eastern silo opens ahead of ignition. The far skyline and mountains form a backdrop.
 
 ## World construction
 
 - `world/Kit.ts` composes nested transforms, collects seeded placements, rasterizes a sign atlas and uploads geometry and instance colors. Keep new colliders in the same coordinate system as their meshes. `obstacle()` applies the local frame. Use `at()` before passing local coordinates directly to Rapier.
 - `world/Surfaces.ts` projects tiling maps in world units. `Roads.ts` handles parcels, parking, junctions, traffic lights and street furniture. `Architecture.ts` builds modular facades, glazing, awnings, signs, roof details, porches and shopfronts.
 - `world/Park.ts`, `Planting.ts` and `Fountain.ts` create the park, vegetation, lathed masonry, merged parabolic jets, animated water and spray. `Facilities.ts` builds the secured sites and uses an AnimationMixer for the radar sweep.
-- `world/Horizon.ts` builds the harbor, suspension bridge, piers, ridges, distant skyline, sky dome and environmental lighting. The sky's alarm uniform stays at zero until the destruction phase.
+- `world/Horizon.ts` builds the harbor, suspension bridge, piers, ridges, distant skyline, sky dome and environmental lighting. The billboard warning starts at T−45. Sky alarm builds from T−40.
 - `scripts/vehicles.mjs` generates the background sedan offline. Its parts are instanced by material. The wheel detail group drops out beyond nearby tiles.
 
 ## Rendering and performance

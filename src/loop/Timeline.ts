@@ -1,3 +1,4 @@
+import { clues, endings, type Clue, type Ending } from './Endings'
 // Seconds of active simulation. A frame that crosses a boundary contributes
 // only its unused portion to the next shot.
 export const lengths = { playing: 60, impact: 3.6, rewinding: 6.4, respawning: 2, victory: 8 }
@@ -15,14 +16,23 @@ export class Timeline {
   number = 1
   impacts = 0
   launchTime = 0
-  readonly clues = new Set<string>()
-  readonly endings = new Set<string>()
+  final = false
+  ending?: Ending
+  total = 1
+  readonly clues = new Set<Clue>()
+  readonly endings = new Set<Ending>()
   constructor() {
     try {
       const saved = JSON.parse(localStorage.getItem(saveKey) || 'null')
-      if (saved?.endings?.includes('humanity')) this.endings.add('humanity')
-      if (saved?.clues?.includes('4917')) this.clues.add('4917')
+      if (Array.isArray(saved?.endings))
+        for (const id of Object.keys(endings) as Ending[])
+          if (saved.endings.includes(id)) this.endings.add(id)
+      if (Array.isArray(saved?.clues))
+        for (const id of Object.keys(clues) as Clue[]) if (saved.clues.includes(id)) this.clues.add(id)
       if (Number.isSafeInteger(saved?.number) && saved.number > 0) this.number = saved.number
+      this.total = Number.isSafeInteger(saved?.total) ? Math.max(this.number, saved.total) : this.number
+      if (saved && saved.version === undefined && Array.isArray(saved.clues) && Array.isArray(saved.endings))
+        this.save()
     } catch {
       /* Play in memory without storage. */
     }
@@ -31,7 +41,13 @@ export class Timeline {
     try {
       localStorage.setItem(
         saveKey,
-        JSON.stringify({ number: this.number, clues: [...this.clues], endings: [...this.endings] }),
+        JSON.stringify({
+          version: 2,
+          total: this.total,
+          number: this.number,
+          clues: [...this.clues],
+          endings: [...this.endings],
+        }),
       )
     } catch {
       /* The session still retains knowledge. */
@@ -52,6 +68,7 @@ export class Timeline {
     }
   }
   get damage() {
+    if (this.ending === 'bunker') return Math.min(3.6, Math.max(0, this.elapsed - 3))
     return this.phase === 'impact'
       ? this.elapsed
       : this.phase === 'rewinding'
@@ -65,6 +82,8 @@ export class Timeline {
       case 'rewinding':
         return 60 * (1 - ease(this.elapsed, 4.05, lengths.rewinding))
       case 'victory':
+        if (this.ending === 'scientist') return 0
+        if (this.ending === 'bunker') return 60
         return Math.max(this.launchTime, 36) * (1 - ease(this.elapsed, 4.45, 6.4))
       case 'playing':
         return this.elapsed
@@ -75,11 +94,24 @@ export class Timeline {
   get state() {
     return this.paused ? 'paused' : this.phase
   }
+  recall() {
+    if (this.endings.has('humanity') && !this.authorized) {
+      this.clues.add('4917')
+      this.save()
+    }
+  }
   get authorized() {
     return this.clues.has('4917')
   }
+  get duration() {
+    return this.ending ? endings[this.ending].duration : lengths.victory
+  }
+  get failed() {
+    return this.final && this.phase === 'impact' && this.elapsed >= lengths.impact
+  }
   get finished() {
-    return this.phase === 'victory' && this.elapsed >= lengths.victory
+    if (this.failed) return true
+    return this.phase === 'victory' && this.elapsed >= this.duration
   }
   get remaining() {
     return this.phase === 'playing' ? 60 - this.elapsed : 0
@@ -91,6 +123,7 @@ export class Timeline {
     if (phase === 'impact') this.impacts++
     if (phase === 'respawning') {
       this.number++
+      this.total++
       this.save()
     }
     this.change(phase)
@@ -98,13 +131,36 @@ export class Timeline {
   begin() {
     if (this.phase === 'intro') this.enter('playing')
   }
-  discover() {
-    if (this.state !== 'playing') return
-    this.clues.add('4917')
+  discover(id: Clue = '4917') {
+    if (this.clues.has(id) || this.state !== 'playing') return
+    this.clues.add(id)
     this.save()
   }
   launch() {
-    if (!this.authorized || this.state !== 'playing' || this.remaining <= 0) return false
+    return this.authorized && this.complete(this.final ? 'break-loop' : 'humanity')
+  }
+  get canShutdown() {
+    return this.authorized && this.clues.has('chronos-shutdown') && this.clues.has('vale-id')
+  }
+  shutdown() {
+    if (!this.canShutdown || this.final || this.state !== 'playing' || this.remaining <= 0) return false
+    this.final = true
+    return true
+  }
+  identify() {
+    return this.clues.has('vale-id') && this.complete('scientist')
+  }
+  shelter() {
+    return this.clues.has('7304') && this.complete('bunker')
+  }
+  private complete(id: Ending) {
+    if (this.state !== 'playing' || this.remaining <= 0) return false
+    if (this.final && id !== 'break-loop') return false
+    this.ending = id
+    if (id === 'scientist') this.clues.add('chronos-shutdown')
+    if (id === 'bunker') this.clues.add('blueprint')
+    this.endings.add(id)
+    this.save()
     this.launchTime = this.elapsed
     this.enter('victory')
     return true
@@ -112,11 +168,24 @@ export class Timeline {
   skip() {
     if (this.state === 'rewinding' && this.number > 1) this.enter('respawning')
   }
-  replay() {
-    if (this.paused || !this.finished) return
-    this.number = 1
-    this.impacts = 0
+  fresh() {
     this.clues.clear()
+    this.endings.clear()
+    this.total = this.number = 1
+    this.impacts = 0
+    this.final = false
+    this.ending = undefined
+    this.save()
+    if (this.phase !== 'intro') this.enter('playing')
+  }
+  replay(continueStory = false) {
+    if (this.paused || !this.finished) return
+    this.total++
+    this.number = continueStory ? this.number + 1 : 1
+    this.impacts = 0
+    if (!continueStory && this.ending === 'humanity') this.clues.delete('4917')
+    this.final = false
+    this.ending = undefined
     this.save()
     this.enter('playing')
   }
@@ -124,16 +193,14 @@ export class Timeline {
     if (this.paused || this.phase === 'intro' || !Number.isFinite(dt)) return
     while (dt > 0 && !this.finished) {
       const phase = this.phase
-      const duration = lengths[phase]
+      const duration = phase === 'victory' ? this.duration : lengths[phase]
       const step = Math.min(duration - this.elapsed, dt)
       if (phase === 'playing') play(step)
       this.elapsed += step
       dt -= step
       if (this.elapsed + 1e-9 < duration) break
-      if (phase === 'victory') {
+      if (phase === 'victory' || (phase === 'impact' && this.final)) {
         this.elapsed = duration
-        this.endings.add('humanity')
-        this.save()
       } else
         this.enter(
           phase === 'playing'

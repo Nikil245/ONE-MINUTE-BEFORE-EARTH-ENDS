@@ -170,8 +170,9 @@ try {
         ['defense', -104],
       ]) {
         for (const locked of [false, true]) {
-          gates.get(name)(locked)
           place(x + 2, -33)
+          // Explorer.reset now relocks Meridian. Toggle after placing the test actor.
+          gates.get(name)(locked)
           sprint(-1, 60)
           check(locked ? p.feet.z > -36 && p.feet.z < -35 : p.feet.z < -37, name)
         }

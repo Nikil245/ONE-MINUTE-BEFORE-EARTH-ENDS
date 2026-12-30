@@ -71,6 +71,7 @@
           <svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3ZM16 8q4 4 0 8m3-11q7 7 0 14" /></svg
           ><span>Sound on</span>
         </button>
+        <button id="openJournal" hidden>Journal <span id="found"></span></button>
       </footer>
     </main>
     <div id="skip" hidden><kbd>Space</kbd> Skip intro</div>
@@ -78,15 +79,32 @@
     <div id="interact" hidden><kbd>E</kbd> <span></span></div>
     <div id="notice" role="status" hidden></div>
     <div id="speedometer" hidden><span></span><strong>0</strong> KM/H <b hidden>LIGHTS</b></div>
+    <div id="cometMarker" hidden>COMET &nbsp; ▾</div>
     <div id="loop" hidden>
-      <div id="clock"><small>T−60 <i></i> LOOP <span></span></small><strong>01:00</strong><div></div></div>
-      <div id="objective"><small></small><div></div></div>
+      <div id="clock">
+        <small>T−60 <i></i> LOOP <span></span></small><strong>01:00</strong>
+        <div></div>
+      </div>
+      <div id="final" hidden>FINAL LOOP · NO REWIND</div>
+      <div id="objective">
+        <small></small>
+        <div></div>
+      </div>
+      <div id="memory"></div>
       <div id="waypoint"><i></i><span></span></div>
       <div id="bearing">▲ &nbsp; ASTEROID</div>
       <div id="discovery" role="status" hidden></div>
       <div id="caption" hidden><small></small><strong></strong></div>
       <div id="shorten" hidden><kbd>Space</kbd> Skip rewind</div>
-      <div id="ending" hidden><small>ENDING UNLOCKED</small><h2>Humanity saved</h2><p></p><button id="replay">Play again &nbsp; ↵</button></div>
+      <div id="ending" hidden>
+        <small>ENDING UNLOCKED</small>
+        <h2>Humanity saved</h2>
+        <p></p>
+        <div id="actions">
+          <button id="continue">Continue with memories</button><button id="replay">Play again ↵</button
+          ><button id="endJournal"></button>
+        </div>
+      </div>
       <div id="flash"></div>
     </div>
     <pre id="debug" hidden></pre>
@@ -118,14 +136,15 @@
           <dd>Ctrl or C + WASD · L</dd>
           <dt>Look around</dt>
           <dd>Mouse or drag</dd>
-          <dt>Free camera · Rise · Descend</dt>
-          <dd>F2 · E · Q</dd>
-          <dt>Performance · Return to park</dt>
-          <dd>F3 · R</dd>
-          <dt>Settings</dt>
-          <dd>Tab</dd>
+          <dt>Return to park</dt>
+          <dd>R</dd>
+          <dt>Settings · Journal</dt>
+          <dd>Tab · J</dd>
           <dt>Interact · Enter · Exit when stopped</dt>
           <dd>E</dd>
+        </dl>
+        <h3>Comet V2</h3>
+        <dl>
           <dt>Accelerate · Brake or reverse</dt>
           <dd>W · S</dd>
           <dt>Steer · Handbrake</dt>
@@ -135,6 +154,37 @@
         </dl>
         <button class="done">Done</button>
       </form>
+      <section id="journal" hidden aria-label="Discovery journal">
+        <header>
+          <div>
+            <small id="summary"></small>
+            <h2>Discovery journal</h2>
+          </div>
+          <strong id="percentFound"></strong
+          ><button id="back" aria-label="Close journal">×</button>
+        </header>
+        <div id="pages">
+          <section>
+            <h3>Clues</h3>
+            <div id="entries"></div>
+          </section>
+          <section>
+            <h3>Endings</h3>
+            <div id="shelf"></div>
+            <div id="tracks">
+              <h3>Track a lead</h3>
+              <div id="leads"></div>
+            </div>
+          </section>
+        </div>
+        <div class="journalFoot">
+          <span>J &nbsp; / &nbsp; Close</span><button id="fresh">Start a fresh adventure</button>
+          <div id="erase" hidden>
+            Erase all clues, endings and loops? <button id="cancelErase">Cancel</button
+            ><button id="confirmErase">Erase and restart</button>
+          </div>
+        </div>
+      </section>
     </dialog>
     <script type="module" src="./src/main.ts"></script>
   </body>

@@ -1,3 +1,37 @@
+# Phase 5 verification
+
+See the [routes, screenshots, recordings and results](PHASE_5_PROGRESS.md). Run `npm run build`, then leave `npm run dev -- --port 5173 --strictPort` and `npm run preview -- --port 4173 --strictPort` running in separate terminals. The scripts create isolated browser contexts. Use one GPU test at a time.
+
+```sh
+node tests/phase-5/gameplay.mjs
+node tests/phase-5/regression.mjs
+node tests/phase-5/preview.mjs
+node tests/phase-5/production-route.mjs
+COMET=1 node tests/phase-5/production-route.mjs
+node tests/phase-5/profile.mjs
+```
+
+- Gameplay walks and drives from spawn using keyboard and mouse events. Each tick advances the actual controllers by 1/60 s. It checks all four ending screens, two final routes, journal completion and reload.
+- Regression uses targeted fixtures to test migration, frame stalls, audio, pause, failed attempts, door interruptions, sight lines, lab physics, repeated resets and cleanup.
+- Preview checks live production controls and debug isolation. To repeat with Firefox, install the matching browser with `npx playwright-core install firefox` and set `FIREFOX=1` for the preview test.
+- The production route records a successful input trace and the save earned before the final run on development. It copies that save into a fresh preview context and replays only input events against the real clock. It needs a steady 60 Hz display. The default route sprints. The optional Comet replay is more sensitive to frame timing because the identical steering events can leave the car in a slightly different spot. The script reports the visible prompt at each interaction. Check the regular gameplay test for repeatable vehicle coverage.
+- The scene profiler measures actual animation frame intervals while stepping one gameplay tick per frame. It skips travel between samples. The separate production route measures sustained play.
+
+To refresh only Phase 5 media, run both gameplay and regression with `STILLS=1`, then `node scripts/record-endings.mjs` with FFmpeg installed. The recorder samples deterministic gameplay and renders the game's Web Audio graph offline.
+
+## Regression matrix
+
+Run the existing [city, player and vehicle checks](../README.md) and Phase 4 checks below. Keep `T60_STILLS` outside the approved gallery when running city captures. The independent [Gemini suite](../tests/gemini-phase4-qa/README.md) supports separate stress and continuous runs.
+
+```sh
+node tests/gemini-phase4-qa/phase4-gameplay-qa.mjs
+node tests/gemini-phase4-qa/measure-routes.mjs
+SKIP_SESSION=1 node tests/gemini-phase4-qa/phase4-stress-perf.mjs
+SKIP_STRESS=1 SESSION_SECONDS=100 node tests/gemini-phase4-qa/phase4-stress-perf.mjs
+```
+
+Omitting both flags runs the full preset and stress suite with a default 900-second continuous session. The production checks now expect hidden F3 stats. RST-07 requires Settings to keep the car in place until the dialog closes. The gate fixture unlocks after actor reset because reset relocks the gate.
+
 # Phase 4 verification
 
 See the [loop report and evidence](PHASE_4_PROGRESS.md). Use the development and preview servers described below. The new checks require Chrome with WebGL2.

@@ -1,0 +1,283 @@
+import { Assembly, steel, ink } from '../world/Sublevel'
+import * as T from 'three'
+import type { Explorer } from '../core/Explorer'
+import type { Character } from '../player/Character'
+import type { Renderer } from '../core/Renderer'
+import type { Loop } from './Loop'
+import type { lab } from '../world/Lab'
+import type { facilities } from '../world/Facilities'
+import type { vault } from '../world/Vault'
+
+const s = T.MathUtils.smoothstep
+export class Secrets {
+  private terrace: Assembly
+  private gate = Infinity
+  private shutter = Infinity
+  private unlocked = Infinity
+  constructor(
+    private game: Loop,
+    private control: Explorer,
+    private shelter: ReturnType<typeof vault>,
+    private hero: Character,
+    private research: ReturnType<typeof lab>,
+    private site: ReturnType<typeof facilities>,
+  ) {
+    const terrace = (this.terrace = new Assembly(shelter.room.parent!, -4.4, 19.1, 37.6))
+    terrace.part(0, -0.94, 2, 8, 1.88, 6, steel)
+    for (let i = -4; i <= 4; i++) terrace.part(i, 0.54, -0.93, 0.045, 1.07, 0.045, ink)
+    for (const y of [0.19, 0.53, 1.02]) terrace.part(0, y, -0.93, 8, 0.047, 0.06, ink)
+    terrace.seal()
+    const l = game.clock
+    const use = (
+      id: string,
+      x: number,
+      z: number,
+      label: () => string,
+      action: () => void,
+      available = () => true,
+      radius = 2.9,
+      y = 1.4,
+    ) => {
+      const anchor = new T.Object3D()
+      anchor.position.set(x, y, z)
+      control.interactions.register(id, {
+        anchor,
+        radius,
+        label,
+        available: () => l.state === 'playing' && available(),
+        activate: () => {
+          game.pin = undefined
+          action()
+          control.interactions.hide()
+          return false
+        },
+      })
+    }
+    use(
+      'order',
+      35.45,
+      -85.11,
+      () => 'Read evacuation order',
+      () => {
+        l.discover('7304')
+        game.pin = { name: 'Northeast quay', position: new T.Vector3(75.78, 1.4, -141.42) }
+        game.notify(
+          'CIVIL DEFENSE   /   OVERRIDE 7304',
+          'Continuity Vault • Northeast quay. Follow the red lights at the seawall.',
+        )
+      },
+      () => !l.clues.has('7304'),
+    )
+    use(
+      'panel',
+      75.78,
+      -141.42,
+      () => (l.clues.has('7304') ? 'Unlock blast doors · 7304' : 'Check access panel'),
+      () => {
+        if (!l.clues.has('7304'))
+          return game.notify(
+            'VAULT LOCKED',
+            'Find the civil defense order at the first crossroads northeast of the park.',
+          )
+        this.unlocked = l.elapsed
+        game.notify('OVERRIDE ACCEPTED', 'Move to the opening and press E to take shelter.')
+      },
+      () => !l.final && !Number.isFinite(this.unlocked),
+    )
+    use(
+      'vault',
+      78,
+      -141.46,
+      () => 'Enter bunker',
+      () => {
+        l.shelter()
+      },
+      () => !l.final && l.elapsed - this.unlocked >= 1,
+      2.1,
+    )
+    use(
+      'badge',
+      99,
+      71.5,
+      () => 'Inspect lost briefcase',
+      () => {
+        l.discover('vale-id')
+        game.pin = { name: 'Meridian gate', position: new T.Vector3(107.89, 1.4, -35.49) }
+        game.notify(
+          'MERIDIAN   /   DR. ADRIAN VALE',
+          'My photograph. My clearance. The east gate reader will recognize me.',
+        )
+      },
+      () => !l.clues.has('vale-id'),
+    )
+    const lock = site.gates.get('research')!
+    use(
+      'reader',
+      107.89,
+      -35.49,
+      () => (l.clues.has('vale-id') ? 'Scan Meridian ID' : 'Inspect gate reader'),
+      () => {
+        if (!l.clues.has('vale-id'))
+          return game.notify(
+            'STAFF ONLY',
+            'Lost ID reported in the southeast residential district. Look for a briefcase.',
+          )
+        this.gate = l.elapsed
+        lock(false)
+        game.notify('ACCESS GRANTED', 'Use the orange reader at the B1 shutter.')
+      },
+      () => !Number.isFinite(this.gate),
+      3.5,
+    )
+    use(
+      'shutter',
+      107.72,
+      -43.72,
+      () => 'Open B1 shutter',
+      () => {
+        this.shutter = l.elapsed
+        game.notify('MERIDIAN   /   B1', 'The lift is ready. Press E to descend.')
+      },
+      () => !l.final && Number.isFinite(this.gate) && !Number.isFinite(this.shutter),
+    )
+    use(
+      'lift',
+      109.67,
+      -43.72,
+      () => 'Take lift to B1',
+      () => {
+        control.lift(research.feet, true)
+        game.dismiss()
+      },
+      () => !l.final && l.elapsed - this.shutter >= 0.87,
+      3.4,
+    )
+    use(
+      'return',
+      111,
+      -45.8,
+      () => 'Return to courtyard',
+      () => control.lift(research.exit, false),
+      () => control.physics.sublevel,
+      1.6,
+      -16.6,
+    )
+    use(
+      'console',
+      111,
+      -51.78,
+      () => (l.canShutdown ? 'Disable anchor · No rewind' : 'Read personal log'),
+      () => {
+        if (l.shutdown()) {
+          control.lift(research.exit, false)
+          game.notify('FINAL LOOP   /   REWIND DISABLED', 'Launch at Coastal Defense before impact.')
+        } else l.identify()
+      },
+      () => control.physics.sublevel,
+      2.55,
+      -16.6,
+    )
+    use(
+      'archive',
+      112.29,
+      -51.7,
+      () => 'Replay personal log',
+      () => {
+        l.identify()
+      },
+      () => control.physics.sublevel && l.canShutdown,
+      1.43,
+      -16.6,
+    )
+    control.onReset = () => {
+      game.dismiss()
+      lock(true)
+      this.unlocked = this.gate = this.shutter = Infinity
+    }
+  }
+  // The two inspection lights need shader variants that are never used above ground.
+  // Upload the interior textures and compile those variants before the clock starts.
+  prepare(r: Renderer) {
+    const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
+    const camera = r.camera.clone()
+    const visible = this.hero.root.visible
+    const previous = r.gl.getRenderTarget()
+    try {
+      r.gl.setRenderTarget(target)
+      this.hero.root.visible = true
+      for (const room of [this.shelter.room, this.research.room]) {
+        room.visible = true
+        room.aim(camera, 0, 1.94, 4.81, 0, 1.87, -3)
+        r.gl.render(r.scene, camera)
+        room.visible = false
+      }
+    } finally {
+      this.hero.root.visible = visible
+      this.shelter.room.visible = this.research.room.visible = false
+      r.gl.setRenderTarget(previous)
+      target.dispose()
+    }
+  }
+  sample(r: Renderer) {
+    const l = this.game.clock,
+      t = l.elapsed
+    const active = l.phase === 'playing'
+    this.site.arm.rotation.z = 1.49 * s(t - this.gate, 0, 0.69)
+    const lift = s(t - this.shutter, 0, 0.87)
+    this.site.shutter.position.y = 0.15 + lift * 3.53
+    this.site.shutter.scale.y = Math.max(0.001, 1 - lift)
+    const scientist = l.ending === 'scientist'
+    const lab = this.research.room
+    const ending = l.ending === 'break-loop'
+    this.terrace.visible = ending && t >= 10
+    if (this.terrace.visible) {
+      const u = s(t, 10, 15)
+      this.hero.root.visible = true
+      this.hero.motion.reset()
+      this.hero.motion.intro(t)
+      this.hero.place(this.terrace.position, Math.PI - 0.12)
+      r.camera.position.set(-5.73 + u * 1.74, 20.49 + u * 1.41, 39.88 + u * 2.01)
+      r.camera.lookAt(-3.68, 20.41 - u * 0.72, 36.5)
+      r.sun.intensity = 5.42 + 0.8 * u
+    }
+    const fade = ending && t >= 6.45 && t < 10
+    lab.visible = fade || scientist || (active && this.control.physics.sublevel)
+    if (lab.visible) {
+      this.research.spin(t, fade ? 1 - s(t, 6.8, 9.64) : 1)
+      if (fade) lab.aim(r.camera, 1.6 - (t - 6.45) * 0.51, 2.03, 1.23, 0, 2.2, -2.73)
+      r.sun.intensity = 0.12
+      r.scene.environmentIntensity = 0.23
+      if (scientist) {
+        this.hero.root.visible = true
+        this.hero.motion.reset()
+        this.hero.motion.intro(t)
+        this.hero.place(new T.Vector3(110.18, -17.966, -50.78), Math.PI - 0.42)
+        if (t < 4) lab.aim(r.camera, 0.26 - t * 0.08, 1.55, -0.52 - t * 0.071, 0, 1.43, -1.33)
+        else if (t < 8) lab.aim(r.camera, 1.97 - (t - 4) * 0.56, 2.08, 1.11, 0, 2.04, -2.6)
+        else
+          lab.aim(
+            r.camera,
+            -1.81 + (t - 8) * 0.59,
+            1.57 + (t - 8) * 0.28,
+            2.51 + (t - 8) * 0.45,
+            0,
+            1.83,
+            -2.13,
+          )
+      }
+    }
+    const bunker = l.ending === 'bunker'
+    this.shelter.open(bunker ? 1 - s(t, 0, 1) : s(t - this.unlocked, 0, 1))
+    const inside = bunker && (t < 3 || t >= 6.2)
+    this.shelter.room.visible = inside
+    if (inside) {
+      this.hero.root.visible = true
+      this.hero.motion.reset()
+      this.hero.motion.intro(t)
+      this.hero.place(this.shelter.feet, Math.PI - 0.32)
+      this.shelter.shoot(t, r.camera)
+      r.sun.intensity = 0.2
+      r.scene.environmentIntensity = 0.2
+    }
+  }
+}

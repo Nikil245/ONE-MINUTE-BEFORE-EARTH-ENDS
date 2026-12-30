@@ -53,3 +53,9 @@ The workshop uses the downloads named `man.glb` and `outfit.glb` in a separate i
 19a4e86810479ce1586b8447b97f8de2186341534795b22305e904c70e2527f9  outfit.glb
 a26ae9c0769df35b03943509e9a481965f6f8d0749563de28b8aa1ff33551128  public/models/characters/meridian.glb
 ```
+
+## Phase 5
+
+The blast doors, shelter, research equipment, orbit display, continent outlines, badge layout, signs, rooftop and effects are original project work in `src/world/{Architecture,Facilities,Lab,Sublevel,Vault}.ts` and `src/loop/`. Audio additions are synthesized by the existing Web Audio graph. These carry the same project-original terms as Phase 4. No new external model, texture, music, font or sound library was added.
+
+I inspected the three existing project game captures used in `src/world/Lab.ts`. The ID portrait uses `docs/screenshots/phase-2/03-front.jpg`. The desk prints use `docs/screenshots/central-park.jpg` and `docs/screenshots/research-facility.jpg`. They depict the original city and the protagonist documented above. Vite emits hashed local copies. The gallery originals are unchanged. The new captures in `docs/screenshots/phase-5/` and `docs/recordings/phase-5-*.mp4` are also project gameplay. No Gemini frame or video is used in the runtime.

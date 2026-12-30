@@ -553,3 +553,204 @@ body:has(#loop:not([hidden])) #debug {
     font-size: 12px;
   }
 }
+#cometMarker {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  color: #fff2da;
+  background: #251a16b8;
+  border-bottom: 1px solid var(--gold);
+  font: 800 11px 'Manrope Variable';
+  letter-spacing: 0.12em;
+  padding: 4px 8px;
+}
+#hint {
+  max-width: 89vw;
+  font-size: clamp(9px, 1vw, 12px);
+}
+#final {
+  position: absolute;
+  top: calc(3% + 92px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  color: #fff6e6;
+  background: #a9271c;
+  font: 800 12px 'Manrope Variable';
+  letter-spacing: 0.13em;
+}
+#memory {
+  position: absolute;
+  left: 3%;
+  top: calc(4% + 61px);
+  max-width: 34%;
+  text-align: left;
+  color: #fff1cf;
+  padding: 5px 9px;
+  font: 800 10px/1.65 'Manrope Variable';
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  background: #121924b8;
+}
+#found {
+  color: var(--gold);
+}
+#actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  margin-top: 30px;
+  pointer-events: auto;
+}
+#actions button {
+  font-size: 14px;
+  margin: 0;
+  padding: 12px 17px;
+  font-weight: 800;
+}
+#continue {
+  background: var(--gold);
+  color: #151b20;
+}
+#continue:not([hidden]) + #replay,
+#endJournal {
+  background: #121a21cf;
+  color: white;
+}
+#actions button:hover {
+  background: #fff2cb;
+  color: #121820;
+}
+#caption {
+  width: min(92%, 940px);
+}
+#ending p {
+  padding: 0 16px;
+  max-width: 880px;
+  margin: auto;
+}
+dialog:has(#journal:not([hidden])) {
+  width: min(850px, 94vw);
+  padding: 30px 38px;
+  background: radial-gradient(ellipse at 90% -25%, #52402a, #1a232d 48%, #0e161e 92%);
+  box-shadow: 0 25px 85px #0008;
+}
+#journal header {
+  gap: 22px;
+  padding-bottom: 20px;
+}
+#journal small {
+  color: var(--gold);
+  letter-spacing: 0.17em;
+  font-size: 11px;
+}
+#journal h2 {
+  font-size: clamp(30px, 4vw, 48px);
+}
+#percentFound {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-left: auto;
+  font: 800 25px 'Barlow Condensed';
+}
+#percentFound:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--gold) var(--arc), #ffffff24 0);
+  mask: radial-gradient(transparent 59%, black 61%);
+}
+#pages {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 42px;
+}
+#journal article {
+  padding: 10px 0;
+  border-top: 1px solid #ffffff20;
+}
+#journal article strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+#entries span,
+.journalFoot {
+  color: #bdc7cf;
+  font-size: 12px;
+  line-height: 1.6;
+}
+#journal .unknown {
+  color: #929ca9;
+}
+#shelf article {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+}
+#shelf strong {
+  font: 800 24px 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin: 0;
+}
+#shelf b {
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+}
+#shelf .unknown b {
+  color: inherit;
+}
+#leads,
+.journalFoot,
+#erase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#leads button {
+  padding: 8px 12px;
+  border: 1px solid #ffbf546b;
+  font-size: 12px;
+  color: #ffdb9b;
+}
+#leads button:hover {
+  background: #ffc15a20;
+}
+.journalFoot {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff26;
+  justify-content: space-between;
+}
+.journalFoot button:hover {
+  color: var(--gold);
+}
+#confirmErase {
+  color: #ff976f;
+}
+@media (max-width: 700px) {
+  #memory {
+    top: calc(15% + 58px);
+  }
+  #pages {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  #actions,
+  footer {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+}
+#back {
+  font-size: 28px;
+}
