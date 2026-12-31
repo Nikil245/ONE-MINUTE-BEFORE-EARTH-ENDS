@@ -1,0 +1,192 @@
+import * as T from 'three'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { reach } from '../player/reach'
+import { wardrobe } from './Wardrobe'
+import type { Simulation } from './Simulation'
+import shader from '../shaders/crowd.glsl?raw'
+
+const shirts = [
+  0x258781, 0xaf4130, 0x608ac6, 0xe3c793, 0x343e52, 0x728739, 0xc77a56, 0xd1dbde, 0x793754, 0x496fa2,
+  0xd58b3d,
+]
+const trousers = [0x2d3442, 0x37557c, 0x51433a, 0x213439, 0x96846a, 0x303544]
+const complexions = [0xffefdf, 0xb98265, 0xfed8af, 0x966854, 0xdcad87, 0xfffffd, 0xe2bd9e]
+const hair = [0x231715, 0x67412a, 0x351e18, 0x96816d, 0x392822, 0x171311, 0x754323, 0x261b19]
+
+// A single scratch rig evaluates clips. Each row in the GPU palette holds
+// an individual's 23 bone transforms and four wardrobe colours.
+export class Crowd {
+  private rig: T.Object3D
+  private skeleton!: T.Skeleton
+  private mixer: T.AnimationMixer
+  private actions: T.AnimationAction[]
+  private bones: Record<string, T.Bone> = {}
+  private frames = new Float64Array(40).fill(-Infinity)
+  readonly poses: T.DataTexture
+  readonly batches: T.InstancedMesh[]
+  private frame = new T.Object3D()
+  private frustum = new T.Frustum()
+  private clip = new T.Matrix4()
+  private bounds = new T.Sphere(new T.Vector3(), 1.55)
+  constructor(scene: T.Scene, model: GLTF) {
+    this.rig = clone(model.scene)
+    this.rig.traverse((o) => {
+      if (o instanceof T.Bone) this.bones[o.name] = o
+      if (o instanceof T.SkinnedMesh) this.skeleton = o.skeleton
+    })
+    this.mixer = new T.AnimationMixer(this.rig)
+    this.actions = ['IDLE', 'WALK', 'RUN', 'LOOK_UP'].map((name) => {
+      const a = this.mixer.clipAction(T.AnimationClip.findByName(model.animations, name)!)
+      a.paused = true
+      return a.play()
+    })
+    const stride = this.skeleton.bones.length * 4 + 4
+    const data = new Float32Array(stride * 4 * 40)
+    this.poses = new T.DataTexture(data, stride, 40, T.RGBAFormat, T.FloatType)
+    for (let i = 0; i < 40; i++) {
+      const offset = 4 * ((i + 1) * stride - 4)
+      ;[shirts, trousers, complexions, hair].forEach((palette, j) => {
+        new T.Color(palette[i % palette.length]).toArray(data, offset + j * 4)
+      })
+      data[offset + 3] = i % 5
+      data[offset + 15] = i % 4
+    }
+    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide })
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.poses = { value: this.poses }
+      // Interpolate in bind space so cloth edges stay straight across
+      // irregular triangles, even on the reduced mesh.
+      s.fragmentShader =
+        'varying vec4 tailoring;\n' +
+        s.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+        vec3 cloth=tailoring.xyz;
+        float stripe=abs(cloth.y-1.284);
+        float edge=abs(cloth.x)-.077;
+        float aa=clamp(fwidth(cloth.x),.001,.025);
+        if(abs(tailoring.w-2.)<.01 && stripe<.032)
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.74,.56),.85);
+        if(abs(tailoring.w-3.)<.01 && cloth.z>.025 && cloth.y<1.45){
+          float seam=1.-smoothstep(-aa,aa,edge);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.71,.64),seam);
+          diffuseColor.rgb*=.52+.48*smoothstep(.0,.006+aa,abs(edge));
+        }
+        `,
+        )
+      s.vertexShader =
+        shader +
+        s.vertexShader
+          .replace(
+            '#include <beginnormal_vertex>',
+            `
+        mat4 pose=skin(joints.x)*weights.x+skin(joints.y)*weights.y+skin(joints.z)*weights.z+skin(joints.w)*weights.w;
+        vec3 objectNormal=mat3(pose)*normal;
+        `,
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `
+        vec3 fit=position;
+        vColor.xyz=wardrobe(fit);
+        vec3 transformed=(pose*vec4(fit,1.)).xyz;
+        `,
+          )
+    }
+    this.batches = wardrobe(model).map((geo) => {
+      geo.setAttribute('citizen', new T.InstancedBufferAttribute(new Float32Array(40), 1))
+      const batch = new T.InstancedMesh(geo, mat, 40)
+      batch.receiveShadow = true
+      batch.frustumCulled = false
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      scene.add(batch)
+      return batch
+    })
+  }
+  private animate(w: Simulation['people'][number], t: number) {
+    const { track, id, sit, look } = w
+    const run = t >= w.flee
+    const moving = T.MathUtils.smoothstep(track.speed, 0, run ? 2.6 : 1.16)
+    const weights = [(1 - moving) * (1 - look), run ? 0 : moving, run ? moving : 0, (1 - moving) * look]
+    this.actions.forEach((a, i) => {
+      a.weight = weights[i]
+      const duration = a.getClip().duration
+      a.time =
+        i === 1 || i === 2
+          ? ((track.stride + id * 0.373) % 1) * duration
+          : T.MathUtils.euclideanModulo(t + id * 0.84, duration)
+    })
+    this.mixer.update(0)
+    const b = this.bones
+    if (sit > 0) {
+      b.Hips.position.y -= 0.332 * sit
+      b.Spine02.rotateX(0.13 * sit)
+      for (const sign of [-1, 1]) {
+        const side = sign === 1 ? 'Left' : 'Right'
+        const foot = b[side + 'Foot']
+        reach(
+          b[side + 'UpLeg'],
+          b[side + 'Leg'],
+          foot,
+          new T.Vector3(0.16 * sign, 0.103, 0.46),
+          new T.Vector3(0.1 * sign, 0.8, 1),
+          sit,
+        )
+        foot.quaternion.slerp(foot.parent!.getWorldQuaternion(new T.Quaternion()).invert(), sit)
+        reach(
+          b[side + 'Arm'],
+          b[side + 'ForeArm'],
+          b[side + 'Hand'],
+          new T.Vector3(0.14 * sign, 0.74, 0.32),
+          new T.Vector3(sign, -1, -1),
+          sit,
+        )
+      }
+    }
+    this.rig.updateMatrixWorld(true)
+    this.skeleton.update()
+    const image = this.poses.image
+    ;(image.data as Float32Array).set(this.skeleton.boneMatrices, 4 * image.width * id)
+    this.poses.needsUpdate = true
+  }
+  draw(sim: Simulation, camera: T.PerspectiveCamera, feet: T.Vector3, car: T.Group) {
+    const eye = camera.position
+    camera.updateMatrixWorld()
+    this.frustum.setFromProjectionMatrix(
+      this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    for (const b of this.batches) b.count = 0
+    for (let i = 0; i < sim.count; i++) {
+      const w = sim.people[i],
+        dist = w.p.distanceTo(eye)
+      if (dist > 155 || dist < 0.72 || w.p.distanceToSquared(feet) < 0.34) continue
+      this.bounds.center.copy(w.p)
+      this.bounds.center.y += 0.95
+      if (!this.frustum.intersectsSphere(this.bounds)) continue
+      const x = w.p.x - car.position.x,
+        z = w.p.z - car.position.z
+      const c = Math.cos(car.rotation.y),
+        s = Math.sin(car.rotation.y)
+      if (Math.abs(c * x - s * z) < 2.59 && Math.abs(s * x + c * z) < 1.31) continue
+      const batch = this.batches[dist < 14 ? 0 : 1]
+      const fps = dist < 16 ? 60 : dist < 44 ? 24 : 10
+      const frame = Math.floor(sim.time * fps) / fps
+      if (this.frames[i] !== frame || sim.time === 0) {
+        this.animate(w, frame)
+        this.frames[i] = frame
+      }
+      const f = this.frame
+      f.position.copy(w.p)
+      f.rotation.y = w.yaw
+      f.scale.set(w.width, w.height, 0.48 * w.width + 0.52 * w.height)
+      f.updateMatrix()
+      batch.geometry.attributes.citizen.setX(batch.count, i)
+      batch.setMatrixAt(batch.count++, f.matrix)
+    }
+    for (const b of this.batches) {
+      b.instanceMatrix.needsUpdate = true
+      b.geometry.attributes.citizen.needsUpdate = true
+    }
+  }
+}

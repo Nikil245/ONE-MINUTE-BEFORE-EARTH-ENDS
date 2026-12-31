@@ -156,7 +156,16 @@ function shop(k: Kit, w: number, z: number, id: number) {
     if (door) {
       k.trim(x, 1.45, z + 0.192, 0.084, 2.48, 0.078, frame)
       for (const dx of [-0.16, 0.16]) k.trim(x + dx, 1.403, z + 0.249, 0.04, 0.584, 0.075, 0xd2b469)
-    } else k.trim(x, 0.396, z + 0.187, span, 0.44, 0.19, 0x816956)
+      k.trim(x, 0.214, z + 0.29, span - 0.1, 0.1, 0.29, 0xac9c82)
+      k.trim(x, 0.422, z + 0.173, span - 0.13, 0.226, 0.037, 0x987045)
+    } else {
+      k.trim(x, 0.396, z + 0.187, span, 0.44, 0.19, 0x816956)
+      k.trim(x, 0.622, z + 0.228, span, 0.073, 0.224, 0xddc69b)
+      // Brass sash, a shallow transom and warm lights under the awnings.
+      k.trim(x, 2.11, z + 0.172, span - 0.06, 0.032, 0.052, 0xb99463)
+      for (const dx of [-0.31, 0.31]) k.trim(x + span * dx, 1.569, z + 0.169, 0.038, 1.84, 0.059, 0x62513e)
+      k.box(x, 2.757, z + 0.41, 0.64, 0.037, 0.12, 0xffdea0, 0, k.light, false, true)
+    }
   }
   const stripes = Math.floor(w / 0.423)
   const tilt = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.39)
@@ -168,6 +177,7 @@ function shop(k: Kit, w: number, z: number, id: number) {
     k.box(x, 2.707, z + 1.272, width + 0.003, 0.193, 0.088, c)
   }
   k.box(0, 3.956, z + 0.168, w - 0.665, 0.945, 0.256, frame)
+  for (const y of [3.53, 4.38]) k.trim(0, y, z + 0.316, w - 0.75, 0.035, 0.055, 0xc59c68)
   k.sign(0, 3.96, z + 0.299, Math.min(6, w - 1), 0.89, names[id % names.length], '#242e32')
   for (const side of [-1, 1]) {
     k.box(side * (w / 2 - 0.217), 2.14, z + 0.142, 0.41, 4.061, 0.355, 0xc2aa89)

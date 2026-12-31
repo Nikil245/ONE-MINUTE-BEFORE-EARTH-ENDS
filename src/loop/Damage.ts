@@ -141,6 +141,16 @@ export class Damage {
           Math.max(0.52, h + dt * (5 + 12 * seed(i + 3)) - 14 * dt * dt),
           z + Math.cos(a) * d + dt * 6,
         )
+        // Secondary puffs at the actual landing time of the heavier slabs.
+        if (i % 5 === 2) {
+          const v = 5 + 12 * seed(i + 3)
+          const age = dt - (v + Math.sqrt(v * v + 56 * (h - 0.52))) / 28
+          if (age > 0 && age < 0.88) {
+            const { x: px, z: pz } = frame.position
+            smoke.add(px, age * 2, pz, 1.3 + age * 6, 0.42, 0.25, 0.16, 0.8 * (1 - s(age, 0.05, 0.88)), a)
+            fire.add(px, 0.57, pz, 3.6, 5, 1.4, 0.21, 1 - s(age, 0, 0.23))
+          }
+        }
         frame.rotation.set(a + dt * 7, dt * 4, dt * 11)
         frame.scale.set(size * 1.45, size, i % 5 < 2 ? 0.034 : size * 0.78)
         frame.updateMatrix()

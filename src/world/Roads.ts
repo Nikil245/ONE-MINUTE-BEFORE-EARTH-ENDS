@@ -1,3 +1,4 @@
+import { light } from '../life/Lanes'
 import * as T from 'three'
 import { Kit, tau } from './Kit'
 import { city } from '../config'
@@ -126,7 +127,8 @@ export function roads(k: Kit, s: Surfaces, plants: Planting) {
               if (canPark(spot)) k.car(side * 4.69, spot, (side * Math.PI) / 2, color)
               if (k.rand() < 0.37) {
                 const second = k.pick(carPaint)
-                if (canPark(spot - side * 10.5)) k.car(side * 4.69, spot - side * 10.5, (side * Math.PI) / 2, second)
+                if (canPark(spot - side * 10.5))
+                  k.car(side * 4.69, spot - side * 10.5, (side * Math.PI) / 2, second)
               }
             }
             if (k.rand() < 0.34) hydrant(k, side * 6.63, z - 7.5 * side)
@@ -194,11 +196,9 @@ export function roads(k: Kit, s: Surfaces, plants: Planting) {
       }
     }
   }
-  return () => {
-    const phase = Math.floor(k.time.value) % 18
+  return (time: number) => {
     sets.forEach((set, i) => {
-      const local = (phase + i * 9) % 18
-      const on = local < 7 ? 2 : local < 9 ? 1 : 0
+      const on = light(time, i === 1)
       set.forEach((m, j) =>
         m.color.setHex([0xff2510, 0xffad12, 0x24fc9d][j]).multiplyScalar(j === on ? 3.8 : 0.045),
       )

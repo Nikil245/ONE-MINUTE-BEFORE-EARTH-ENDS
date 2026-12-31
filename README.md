@@ -4,7 +4,11 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
-**Phase 5 has four endings.** Press **J** to open the Discovery Journal, follow a lead or start a fresh adventure. Each discovery survives the next impact. Unseen endings stay hidden until you find them.
+**Phase 6 brings the streets to life.** Watch the park and the crossings as the countdown changes. Graphics presets adjust the population from 25 pedestrians and 12 cars to 40 pedestrians and 18 cars.
+
+[Watch the city and reversal](docs/recordings/phase-6.mp4) · [City life gallery and results](docs/PHASE_6_PROGRESS.md)
+
+**There are four endings.** Press **J** to open the Discovery Journal, follow a lead or start a fresh adventure. Each discovery survives the next impact. Unseen endings stay hidden until you find them.
 
 [Phase 5 routes, gameplay recordings and tests • spoilers](docs/PHASE_5_PROGRESS.md) · [Preview the journal](docs/screenshots/phase-5/unexplored.jpg)
 
@@ -76,6 +80,8 @@ npm run test:player
 node tests/gemini-vehicle-qa/run-all.mjs
 WITH_PREVIEW=1 node tests/gemini-qa/run-all.mjs
 node tests/phase-4/gameplay.mjs
+node tests/phase-6/city-life.mjs
+node scripts/record-city.mjs  # Refresh Phase 6 media only
 node tests/phase-5/gameplay.mjs
 node tests/phase-5/regression.mjs
 node tests/phase-5/preview.mjs  # Preview on 4173

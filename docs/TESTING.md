@@ -1,3 +1,17 @@
+# Phase 6 verification
+
+See the [city life report](PHASE_6_PROGRESS.md). Keep the development and preview servers on ports 5173 and 4173 as described below. Run one browser suite at a time.
+
+```sh
+node tests/phase-6/city-life.mjs
+STILLS=1 node scripts/record-city.mjs
+node scripts/record-city.mjs
+```
+
+The new test uses a fresh browser, checks the three density settings and plays the full descent. It samples the minute at 30 Hz, checks vehicle footprints on both local axes, crossing clearances and light states, then compares actual route data halfway back through reversal. It checks the restoration of the instance matrices, wheel angles, visible bone palettes, physics counts and the paths of all agents for three loops. An isolated simulation checks lateral clearance for a slow Comet, replays the changed route in reverse and renders the street audio offline to check that it falls silent. The existing Phase 5 gameplay test below is the mission access check.
+
+The last command refreshes both stills and video with Chrome and FFmpeg. The middle command is a faster stills-only pass. Both use gameplay controls and the live renderer. Neither command updates any earlier gallery.
+
 # Phase 5 verification
 
 See the [routes, screenshots, recordings and results](PHASE_5_PROGRESS.md). Run `npm run build`, then leave `npm run dev -- --port 5173 --strictPort` and `npm run preview -- --port 4173 --strictPort` running in separate terminals. The scripts create isolated browser contexts. Use one GPU test at a time.

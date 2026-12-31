@@ -62,7 +62,7 @@ export class Aftermath {
     this.rock = new Asteroid(k.scene)
     this.damage = new Damage(k)
     this.missile = new Interceptor(k.scene)
-    this.smoke = new Particles(k.scene, 1100)
+    this.smoke = new Particles(k.scene, 1300)
     this.fire = new Particles(k.scene, 1200, true)
     this.ash.frustumCulled = false
     this.ash.visible = false
@@ -104,6 +104,16 @@ export class Aftermath {
     const c = this.r.camera.position
     const amount = s(time, 40, 53)
     this.ash.visible = time > 50
+    // Pollen in the last sunlight gives way to ash. Wrap in world space
+    // so a turn of the camera doesn't drag the motes along with it.
+    if (c.y >= 0 && c.y < 14 && time < 44)
+      for (let i = 0; i < level * 42; i++) {
+        const x = fall(seed(i) * 28 + time * 0.64 - c.x, 28) - 14
+        const z = fall(seed(i + 90) * 28 + time * 0.29 - c.z, 28) - 14
+        const y = 0.8 + seed(i + 13) * 5.4 + 0.49 * Math.sin(time * 1.2 + i)
+        const fade = (1 - s(time, 34, 44)) * (1 - s(x * x + z * z, 90, 192)) * s(x * x + z * z, 1, 4)
+        this.fire.add(c.x + x, y, c.z + z, 0.066 + seed(i + 7) * 0.048, 2.6, 1.65, 0.52, fade * 0.47)
+      }
     if (time <= 40) return
     for (let i = 0; i < level * 5; i++) {
       const x = (i % 2 ? 1 : -1) * (22 + seed(i) * 111),
@@ -126,6 +136,26 @@ export class Aftermath {
         )
       }
       this.fire.add(x, 12, z, 33 + 18 * Math.sin(age * 4), 7, 1.2, 0.05, a)
+      // Short rising tongues beneath the smoke column, with wind shear
+      // and a bright foot cooling to soot at the tip.
+      for (let j = 0; j < 8; j++) {
+        const u = fall(age * 0.73 + seed(j), 1)
+        const px = x + u * u * 5 + Math.cos(j * 2.4) * 4,
+          pz = z + Math.sin(j * 2.4) * 4
+        const heat = a * (1 - u) ** 2
+        this.fire.add(px, 5 + u * 19, pz, 7 + u * 9, 12, 3.2 - 2.7 * u, 0.12, heat)
+        this.smoke.add(
+          px,
+          8 + u * 21,
+          pz,
+          5 + u * 12,
+          0.13 + 2 * heat,
+          0.08 + 0.45 * heat,
+          0.056,
+          a * Math.sin(u * Math.PI) * 0.76,
+          j + age,
+        )
+      }
       const hit = fall(age, 8)
       if (hit < 2) {
         for (let k = 0; k < 14; k++) {

@@ -1,3 +1,6 @@
+import { Simulation } from './life/Simulation'
+import { Crowd } from './life/Crowd'
+import { Traffic } from './life/Traffic'
 import { journal } from './ui/Journal'
 import { lab } from './world/Lab'
 import { vault } from './world/Vault'
@@ -172,6 +175,9 @@ async function main() {
   k.seal()
   const comet = new Comet(k)
 
+  const life = new Simulation(physics.feet, comet)
+  const traffic = new Traffic(k)
+  const crowd = new Crowd(renderer.scene, assets.protagonist)
   const camera = renderer.camera
   const hero = new Character(renderer.scene, assets.protagonist, audio)
   const vehicle = new Vehicle(comet, physics, hero, camera, audio, (active) => {
@@ -218,6 +224,7 @@ async function main() {
   function advance(dt: number) {
     if (game.clock.paused) return
     game.update(dt, k.time.value)
+    life.advance(game.clock, prefs.preset, control.introTime)
     if (game.clock.phase === 'intro') {
       k.time.value += dt
       mixer.update(dt)
@@ -235,7 +242,10 @@ async function main() {
     k.lod(camera.position, quality[prefs.preset].range)
     water(prefs.preset === 'Low')
     sky.update()
-    signals()
+    signals(life.time)
+    traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash)
+    crowd.draw(life, camera, physics.feet, comet.root)
+    if (prefs.sound) audio.street?.update(life, game.clock, camera.position)
     renderer.draw(hero)
     effects.restoreCamera()
     if (prefs.sound && !game.clock.paused) audio.warnings?.update(game.clock)
@@ -317,6 +327,9 @@ async function main() {
   if (import.meta.env.DEV)
     Object.assign(window, {
       review: {
+        life,
+        crowd,
+        traffic,
         renderer,
         comet,
         vehicle,
@@ -341,6 +354,7 @@ async function main() {
     cancelAnimationFrame(handle)
     mixer.stopAllAction()
     mixer.uncacheRoot(mixer.getRoot())
+    crowd.poses.dispose()
     hero.dispose()
     control.dispose()
     physics.dispose()

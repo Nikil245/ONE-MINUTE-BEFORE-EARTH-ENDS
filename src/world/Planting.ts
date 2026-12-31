@@ -19,7 +19,13 @@ export class Planting {
         #include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 loc=instanceMatrix[3].xyz;
-          transformed.x+=sin(clock*1.55+loc.x*.75+loc.z*.42+position.y)*.034*(position.y+.9);
+          // Broad gusts travel through neighbouring crowns. Smaller
+          // eddies ripple the exposed tips without shifting the trunks.
+          float gust=sin(clock*1.18-dot(loc.xz,vec2(.27,.14)));
+          float flutter=sin(clock*4.61+dot(loc.xz,vec2(.85,.49))+position.x*3.9+position.z*2.2);
+          float flex=clamp(.51+.5*position.y,0.,1.);
+          float breeze=(.052*gust+.013*flutter)*flex;
+          transformed+=vec3(.91*breeze,.006*flutter*flex,.45*breeze);
         #endif
       `,
         )

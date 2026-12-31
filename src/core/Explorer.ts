@@ -28,6 +28,9 @@ export class Explorer {
   mode: 'title' | 'intro' | 'walk' | 'free' | 'entering' | 'driving' | 'exiting' = 'title'
   readonly interactions: Interactions
   private elapsed = 0
+  get introTime() {
+    return Math.min(8, this.elapsed)
+  }
   private yaw = 0
   private pitch = cfg.pitch
   private desired = new T.Vector2(0, cfg.pitch)
