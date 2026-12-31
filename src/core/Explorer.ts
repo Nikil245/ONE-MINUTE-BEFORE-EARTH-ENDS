@@ -73,7 +73,7 @@ export class Explorer {
         label: () => 'Enter Vehicle',
         available: () => vehicle.available(side),
         activate: () => {
-          if (!vehicle.enter(this.distance, side)) return false
+          if (!vehicle.enter(this.distance, side, this.accumulator)) return false
           this.mode = 'entering'
           this.clear()
           this.jumpTime = this.airTime = this.accumulator = this.turning = 0
@@ -263,6 +263,7 @@ export class Explorer {
       if (this.mode !== next) {
         this.mode = next
         if (next === 'walk') {
+          this.accumulator = this.vehicle.remainder
           this.interactions.finish()
           this.clear()
           this.heading = this.hero.root.rotation.y

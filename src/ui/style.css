@@ -754,3 +754,120 @@ dialog:has(#journal:not([hidden])) {
 #back {
   font-size: 28px;
 }
+
+/* Two short columns keep keyboard help and Done visible on laptop screens. */
+@media (min-width: 820px) {
+  dialog:has(form:not([hidden])) {
+    width: min(830px, 94vw);
+    padding: 22px 30px;
+  }
+  dialog form:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    column-gap: 40px;
+    align-items: center;
+  }
+  form header,
+  form .done {
+    grid-column: 1/-1;
+  }
+  form label {
+    grid-column: 1;
+    padding: 10px 0;
+  }
+  form h3,
+  form dl {
+    grid-column: 2;
+  }
+  form h3:first-of-type {
+    grid-row: 2;
+    margin: 12px 0 0;
+  }
+  form dl:first-of-type {
+    grid-row: 3/6;
+  }
+  form h3:last-of-type {
+    grid-row: 6;
+    margin: 10px 0 0;
+  }
+  form dl:last-of-type {
+    grid-row: 7/9;
+  }
+  form .done {
+    margin-top: 16px;
+  }
+}
+#speech {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 54vw;
+  background: linear-gradient(90deg, transparent, #0a0f15de 8%, #0a0f15de 92%, transparent);
+  padding: 7px 38px 9px;
+  font-size: clamp(14px, 1.15vw, 20px);
+  letter-spacing: 0.015em;
+}
+#speech small {
+  text-transform: uppercase;
+  font-size: 10px;
+  margin-bottom: 2px;
+}
+#discovery:not([hidden]) ~ #speech {
+  bottom: 6%;
+}
+#conversations {
+  border-top: 1px solid #ffffff21;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+#conversations summary {
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  color: var(--gold);
+}
+#heard p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  color: #e6ebee;
+  font-variant-numeric: tabular-nums;
+}
+#radar {
+  position: absolute;
+  bottom: 4%;
+  left: 2.7%;
+  width: clamp(134px, 20vh, 218px);
+  height: auto;
+  padding: 0;
+  pointer-events: auto;
+  background: none;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 6px #080f1780);
+  cursor: zoom-in;
+}
+#radar.wide {
+  width: min(40vh, 32vw);
+  cursor: zoom-out;
+}
+#radar svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: inherit;
+  stroke: none;
+}
+#radar span {
+  position: absolute;
+  right: 1%;
+  bottom: 4%;
+  padding: 2px 5px;
+  background: #101821de;
+  color: #ffdc9a;
+  border-radius: 3px;
+  font-weight: 800;
+  font-size: 10px;
+  border: 1px solid #ffebbf69;
+}

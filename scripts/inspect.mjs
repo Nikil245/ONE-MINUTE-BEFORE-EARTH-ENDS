@@ -104,7 +104,7 @@ try {
     await snapshot('title')
     await page.locator('#settings').click()
     await page.locator('#sound').uncheck()
-    await page.locator('input[type=range]').fill('1.2')
+    await page.locator('input[aria-label="Mouse sensitivity"]').fill('1.2')
     await page.locator('.done').click()
     await page.locator('#audio').click()
     assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('t60.settings')).sound))
@@ -221,7 +221,7 @@ try {
     for (const skip of ['Enter', 'Space']) {
       await page.reload()
       await page.locator('#enter').waitFor()
-      assert.equal(await page.locator('input[type=range]').inputValue(), '1.2')
+      assert.equal(await page.locator('input[aria-label="Mouse sensitivity"]').inputValue(), '1.2')
       await key('Enter')
       await wait(245)
       assert.equal((await state()).mode, 'intro')

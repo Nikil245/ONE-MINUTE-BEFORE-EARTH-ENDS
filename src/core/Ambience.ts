@@ -1,3 +1,4 @@
+import { Voices } from '../life/Voices'
 import { StreetSound } from '../life/StreetSound'
 import { Warnings } from '../loop/Warnings'
 import { MotorSound } from '../vehicle/MotorSound'
@@ -6,6 +7,7 @@ import type { Vector3 } from 'three'
 // Two bands of filtered noise for spray and distant surf. No audio until a user gesture.
 export class Ambience {
   street?: StreetSound
+  voices?: Voices
   warnings?: Warnings
   private vehicleSound?: MotorSound
   get motor() {
@@ -19,26 +21,29 @@ export class Ambience {
   private paused = false
   setPaused(paused: boolean) {
     this.paused = paused
+    if (paused) this.voices?.stop()
     if (!this.enabled || !this.audio) return
     if (paused) void this.audio.suspend()
     else void this.audio.resume()
   }
   enable(on: boolean) {
     this.enabled = on
+    // Enter City is a user gesture. Keep subtitles on the same clock
+    // even if the user starts muted and enables the mix mid-loop.
+    if (!this.audio) {
+      this.audio = new AudioContext()
+      this.connect(this.audio)
+    }
     if (!on) {
       this.vehicleSound?.stop()
       this.warnings?.stop()
       this.street?.stop()
+      this.voices?.stop()
       void this.audio?.suspend()
       return
     }
-    if (this.audio) {
-      if (!this.paused) void this.audio.resume()
-      return
-    }
-    const ctx = (this.audio = new AudioContext())
-    this.connect(ctx)
-    if (this.paused) void ctx.suspend()
+    if (this.paused) void this.audio.suspend()
+    else void this.audio.resume()
   }
   connect(ctx: BaseAudioContext) {
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate)
@@ -60,6 +65,7 @@ export class Ambience {
       return gain
     }
     this.street = new StreetSound(ctx)
+    this.voices = new Voices(ctx)
     this.warnings = new Warnings(ctx, buffer)
     this.vehicleSound = new MotorSound(ctx, buffer)
     this.spray = band(1870)
@@ -111,6 +117,7 @@ export class Ambience {
     )
   }
   dispose() {
+    this.voices?.stop()
     void this.audio?.close()
   }
 }

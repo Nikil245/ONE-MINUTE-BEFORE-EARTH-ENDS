@@ -129,14 +129,18 @@ export class Renderer {
   draw(hero?: Character) {
     const p = this.camera.position
     const aerial = p.y > 14
+    // Keep a small overlap between street cells. Turning the camera or
+    // idling on a boundary should not rebuild the static shadow atlas.
+    const cell = (v: number, last: number) =>
+      this.anchor.y === 4 && Math.abs(v - last) < 14 ? last : Math.round(v / 22) * 22
     const focus = this.focus.set(
-      aerial ? Math.round(p.x / 55) * 55 : Math.round(p.x / 17) * 17,
+      aerial ? Math.round(p.x / 55) * 55 : cell(p.x, this.anchor.x),
       aerial ? 25 : 4,
-      aerial ? Math.round(p.z / 55) * 55 - 46 : Math.round(p.z / 17) * 17 - 7,
+      aerial ? Math.round(p.z / 55) * 55 - 46 : cell(p.z, this.anchor.z + 7) - 7,
     )
     if (!focus.equals(this.anchor)) {
       this.anchor.copy(focus)
-      const size = aerial ? 145 : 54
+      const size = aerial ? 145 : 60
       const c = this.sun.shadow.camera
       Object.assign(c, { left: -size, right: size, top: size, bottom: -size, near: 0.2, far: 454 })
       c.updateProjectionMatrix()

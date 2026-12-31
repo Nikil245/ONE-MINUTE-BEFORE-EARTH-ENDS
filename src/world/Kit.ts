@@ -126,8 +126,11 @@ export class Kit {
   at(x: number, y: number, z: number) {
     return V(x, y, z).applyMatrix4(this.origin)
   }
+  readonly footprints: { x: number; z: number; w: number; d: number; a: number }[] = []
   obstacle(x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
     const p = this.at(x, y, z)
+    if (h > 2.5 && w > 3 && d > 3 && p.y > 0)
+      this.footprints.push({ x: p.x, z: p.z, w, d, a: a + this.angle })
     this.physics.box(p.x, p.y, p.z, w, h, d, a + this.angle)
   }
   barrier(x: number, y: number, z: number, w: number, h: number, d: number, top: number, yaw = 0) {

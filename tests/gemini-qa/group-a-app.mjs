@@ -52,7 +52,7 @@ export async function runGroupA({ url = DEFAULT_URL, previewUrl = null } = {}) {
       await page.locator('#settings').click()
       await page.waitForSelector('dialog[open]')
       await page.locator('#sound').uncheck()
-      await page.locator('input[type=range]').fill('1.3')
+      await page.locator('input[aria-label="Mouse sensitivity"]').fill('1.3')
       await page.locator('.done').click()
       await page.waitForFunction(() => !document.querySelector('dialog').open)
 
@@ -174,7 +174,7 @@ export async function runGroupA({ url = DEFAULT_URL, previewUrl = null } = {}) {
         await page.reload({ waitUntil: 'domcontentloaded' })
         await page.waitForSelector('#enter:visible', { timeout: 25000 })
         // Verify sensitivity preference persisted across reload
-        const persistedSens = await page.locator('input[type=range]').inputValue()
+        const persistedSens = await page.locator('input[aria-label="Mouse sensitivity"]').inputValue()
         assert.equal(persistedSens, '1.3', 'Sensitivity preference should persist across reloads')
 
         await page.keyboard.press('Enter')

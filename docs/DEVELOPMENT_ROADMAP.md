@@ -2,7 +2,7 @@
 
 ## Current build
 
-[Phase 3B](PHASE_3B_PROGRESS.md) delivered interaction and the playable Comet. [Phase 4](PHASE_4_PROGRESS.md) integrates the active minute, asteroid, reversible destruction, persistence, two exterior kiosks and the Humanity Saved ending. [Phase 5](PHASE_5_PROGRESS.md) adds the Continuity Vault, playable Meridian B1, four endings and a discovery journal. [Phase 6](PHASE_6_PROGRESS.md) adds pedestrians, moving traffic, street audio and a reversible evacuation. The older phase estimates below record the initial proposal.
+[Phase 3B](PHASE_3B_PROGRESS.md) delivered interaction and the playable Comet. [Phase 4](PHASE_4_PROGRESS.md) integrates the active minute, asteroid, reversible destruction, persistence, two exterior kiosks and the Humanity Saved ending. [Phase 5](PHASE_5_PROGRESS.md) adds the Continuity Vault, playable Meridian B1, four endings and a discovery journal. [Phase 6](PHASE_6_PROGRESS.md) adds pedestrians, moving traffic, street audio and a reversible evacuation. [Phase 7](PHASE_7_PROGRESS.md) adds contact responses, voiced conversations, city alerts, journal notes, the minimap and driving polish. The older phase estimates below record the initial proposal.
 
 ## Phase 2 review
 

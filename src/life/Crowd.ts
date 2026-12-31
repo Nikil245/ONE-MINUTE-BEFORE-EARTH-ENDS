@@ -2,6 +2,7 @@ import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { reach } from '../player/reach'
+import { Gestures } from './Gestures'
 import { wardrobe } from './Wardrobe'
 import type { Simulation } from './Simulation'
 import shader from '../shaders/crowd.glsl?raw'
@@ -17,6 +18,7 @@ const hair = [0x231715, 0x67412a, 0x351e18, 0x96816d, 0x392822, 0x171311, 0x7543
 // A single scratch rig evaluates clips. Each row in the GPU palette holds
 // an individual's 23 bone transforms and four wardrobe colours.
 export class Crowd {
+  readonly gestures: Gestures
   private rig: T.Object3D
   private skeleton!: T.Skeleton
   private mixer: T.AnimationMixer
@@ -30,6 +32,7 @@ export class Crowd {
   private clip = new T.Matrix4()
   private bounds = new T.Sphere(new T.Vector3(), 1.55)
   constructor(scene: T.Scene, model: GLTF) {
+    this.gestures = new Gestures(scene)
     this.rig = clone(model.scene)
     this.rig.traverse((o) => {
       if (o instanceof T.Bone) this.bones[o.name] = o
@@ -144,31 +147,44 @@ export class Crowd {
         )
       }
     }
+    this.gestures.pose(b, w, t)
+    const reaction = w.contact.hit
+    const stumble = Math.sin(Math.PI * (1 - reaction) ** 0.63) * reaction * 1.45
+    const lean = Math.min(1, Math.hypot(w.contact.x, w.contact.z))
+    if (lean > 0 || reaction > 0) {
+      const sign = w.contact.x * Math.cos(w.yaw) - w.contact.z * Math.sin(w.yaw) > 0 ? 1 : -1
+      b.Spine02.rotateX(0.48 * stumble)
+      b.Spine.rotateZ(-sign * (0.18 * lean + 0.19 * stumble))
+      b.Head.rotateY(-sign * 0.34 * lean)
+      b.Hips.position.y -= 0.085 * stumble
+      b.LeftArm.rotateZ(0.7 * stumble)
+      b.RightArm.rotateZ(-0.7 * stumble)
+      b.LeftUpLeg.rotateX(-sign * 0.33 * stumble)
+      b.RightUpLeg.rotateX(sign * 0.33 * stumble)
+    }
     this.rig.updateMatrixWorld(true)
     this.skeleton.update()
     const image = this.poses.image
     ;(image.data as Float32Array).set(this.skeleton.boneMatrices, 4 * image.width * id)
     this.poses.needsUpdate = true
   }
-  draw(sim: Simulation, camera: T.PerspectiveCamera, feet: T.Vector3, car: T.Group) {
+  draw(sim: Simulation, camera: T.PerspectiveCamera) {
     const eye = camera.position
     camera.updateMatrixWorld()
     this.frustum.setFromProjectionMatrix(
       this.clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
+    this.gestures.phones.count = 0
+    sim.visible.fill(0)
     for (const b of this.batches) b.count = 0
     for (let i = 0; i < sim.count; i++) {
       const w = sim.people[i],
         dist = w.p.distanceTo(eye)
-      if (dist > 155 || dist < 0.72 || w.p.distanceToSquared(feet) < 0.34) continue
+      if (dist > 155) continue
       this.bounds.center.copy(w.p)
       this.bounds.center.y += 0.95
       if (!this.frustum.intersectsSphere(this.bounds)) continue
-      const x = w.p.x - car.position.x,
-        z = w.p.z - car.position.z
-      const c = Math.cos(car.rotation.y),
-        s = Math.sin(car.rotation.y)
-      if (Math.abs(c * x - s * z) < 2.59 && Math.abs(s * x + c * z) < 1.31) continue
+      sim.visible[i] = 1
       const batch = this.batches[dist < 14 ? 0 : 1]
       const fps = dist < 16 ? 60 : dist < 44 ? 24 : 10
       const frame = Math.floor(sim.time * fps) / fps
@@ -182,8 +198,10 @@ export class Crowd {
       f.scale.set(w.width, w.height, 0.48 * w.width + 0.52 * w.height)
       f.updateMatrix()
       batch.geometry.attributes.citizen.setX(batch.count, i)
+      this.gestures.place(i, f.matrix)
       batch.setMatrixAt(batch.count++, f.matrix)
     }
+    this.gestures.phones.instanceMatrix.needsUpdate = true
     for (const b of this.batches) {
       b.instanceMatrix.needsUpdate = true
       b.geometry.attributes.citizen.needsUpdate = true

@@ -30,7 +30,14 @@ function hydrant(k: Kit, x: number, z: number) {
   k.post(x, 1.07, z, 0.058, 0.071, dark)
   k.obstacle(x, 0.58, z, 0.351, 0.88, 0.351)
 }
-function traffic(k: Kit, lamps: T.MeshBasicMaterial[], street: string) {
+function traffic(k: Kit, lamps: T.MeshBasicMaterial[], street: string, speaker = false) {
+  // Weatherproof public-address cabinet and slotted grille.
+  if (speaker) {
+    k.trim(0, 4.65, 0.14, 0.39, 0.55, 0.22, 0xb6ad94)
+    k.trim(0, 4.65, 0.262, 0.33, 0.47, 0.03, 0x232b2d)
+    for (let j = -3; j <= 3; j++) k.trim(0, 4.65 + j * 0.058, 0.28, 0.33, 0.018, 0.024, 0xaaa494)
+    k.trim(0, 4.95, 0.15, 0.46, 0.035, 0.33, dark)
+  }
   k.post(0, 2.92, 0, 0.09, 5.6, dark)
   k.post(0, 0.59, 0, 0.155, 0.92, dark)
   k.obstacle(0, 2.83, 0, 0.2, 5.65, 0.2)
@@ -107,7 +114,7 @@ export function roads(k: Kit, s: Surfaces, plants: Planting) {
           for (const a of [0, Math.PI]) k.local(0, z, a, () => crossing(k))
           if (j < junctions.length - 1) segment(k, z + 9.65, junctions[j + 1] - 9.65)
           if (!angle) {
-            k.local(-7, z + 7, 0, () => traffic(k, sets[0], streets[i]))
+            k.local(-7, z + 7, 0, () => traffic(k, sets[0], streets[i], true))
             k.local(7, z - 7, Math.PI / 2, () => traffic(k, sets[1], streets[j + 6]))
           }
         }

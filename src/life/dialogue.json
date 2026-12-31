@@ -1,0 +1,195 @@
+[
+  {
+    "time": 0.5,
+    "id": 0,
+    "text": "Hey! How was your first day?",
+    "voice": "am_michael",
+    "speed": 1.06,
+    "duration": 1.60542,
+    "offset": 0.0
+  },
+  {
+    "time": 2.9,
+    "id": 7,
+    "text": "Ha ha! They gave me a night shift.",
+    "voice": "am_puck",
+    "speed": 1.09,
+    "duration": 1.72396,
+    "offset": 1.85542
+  },
+  {
+    "time": 5.7,
+    "id": 0,
+    "text": "Still testing clocks under Meridian?",
+    "voice": "am_michael",
+    "speed": 1.07,
+    "hint": "clocks",
+    "duration": 2.05975,
+    "offset": 3.82938
+  },
+  {
+    "time": 8.6,
+    "id": 7,
+    "text": "Same minute. Over and over.",
+    "voice": "am_puck",
+    "speed": 1.03,
+    "hint": "minute",
+    "duration": 1.43296,
+    "offset": 6.13912
+  },
+  {
+    "time": 11.7,
+    "id": 3,
+    "text": "They found a lab badge at lost property.",
+    "voice": "bm_george",
+    "speed": 1.06,
+    "hint": "badge",
+    "duration": 2.49033,
+    "offset": 7.82208
+  },
+  {
+    "time": 15.1,
+    "id": 0,
+    "text": "Wait. What's that in the sky?",
+    "voice": "am_michael",
+    "speed": 1.04,
+    "duration": 1.66237,
+    "offset": 10.56242
+  },
+  {
+    "time": 17.8,
+    "id": 7,
+    "text": "Is anyone else seeing this?",
+    "voice": "am_puck",
+    "speed": 1.07,
+    "duration": 1.358,
+    "offset": 12.47479
+  },
+  {
+    "time": 20.3,
+    "id": -1,
+    "text": "Civil alert. Stay clear of the waterfront.",
+    "voice": "bf_emma",
+    "speed": 1.03,
+    "duration": 2.36633,
+    "offset": 14.08279
+  },
+  {
+    "time": 24.1,
+    "id": 3,
+    "text": "Isn't there a shelter under the quay?",
+    "voice": "bm_george",
+    "speed": 1.08,
+    "hint": "shelter",
+    "duration": 2.32967,
+    "offset": 16.69912
+  },
+  {
+    "time": 27.3,
+    "id": -2,
+    "text": "Look! It's getting bigger!",
+    "voice": "am_fenrir",
+    "speed": 1.1,
+    "duration": 1.08638,
+    "offset": 19.27879
+  },
+  {
+    "time": 30.3,
+    "id": -1,
+    "text": "Impact confirmed. Seek shelter underground.",
+    "voice": "bf_emma",
+    "speed": 1.09,
+    "duration": 2.55388,
+    "offset": 20.61517
+  },
+  {
+    "time": 34.2,
+    "id": 5,
+    "text": "Come on, take my hand!",
+    "voice": "am_puck",
+    "speed": 1.13,
+    "duration": 1.16804,
+    "offset": 23.41904
+  },
+  {
+    "time": 36.4,
+    "id": -2,
+    "text": "This way! Through the gates!",
+    "voice": "am_michael",
+    "speed": 1.13,
+    "duration": 1.41633,
+    "offset": 24.83708
+  },
+  {
+    "time": 39,
+    "id": -2,
+    "text": "Leave the bags! Move!",
+    "voice": "bm_george",
+    "speed": 1.14,
+    "duration": 1.5685,
+    "offset": 26.50342
+  },
+  {
+    "time": 41.3,
+    "id": -1,
+    "text": "Emergency! Leave your vehicles. Get inside!",
+    "voice": "bf_emma",
+    "speed": 1.13,
+    "duration": 2.40738,
+    "offset": 28.32192
+  },
+  {
+    "time": 45.2,
+    "id": -2,
+    "text": "Get off the road!",
+    "voice": "am_fenrir",
+    "speed": 1.2,
+    "duration": 0.85613,
+    "offset": 30.97929
+  },
+  {
+    "time": 47.4,
+    "id": -2,
+    "text": "Run! Run!",
+    "voice": "am_puck",
+    "speed": 1.16,
+    "duration": 0.77663,
+    "offset": 32.08542
+  },
+  {
+    "time": 49.7,
+    "id": -1,
+    "text": "Ten seconds. Take cover now!",
+    "voice": "bf_emma",
+    "speed": 1.13,
+    "duration": 1.65463,
+    "offset": 33.11204
+  },
+  {
+    "time": 52.7,
+    "id": -2,
+    "text": "Get down!",
+    "voice": "am_michael",
+    "speed": 1.22,
+    "duration": 0.72996,
+    "offset": 35.01667
+  },
+  {
+    "time": 54.6,
+    "id": -2,
+    "text": "Over here! Hurry!",
+    "voice": "am_fenrir",
+    "speed": 1.16,
+    "duration": 0.99354,
+    "offset": 35.99663
+  },
+  {
+    "time": 57.3,
+    "id": -1,
+    "text": "Brace for impact!",
+    "voice": "bf_emma",
+    "speed": 1.15,
+    "duration": 1.21071,
+    "offset": 37.24017
+  }
+]

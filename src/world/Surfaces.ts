@@ -39,10 +39,27 @@ export function surfaces(k: Kit) {
       normalMap: t.asphalt_02_nor_gl,
       normalScale: new T.Vector2(0.43, 0.43),
       roughnessMap: t.asphalt_02_rough,
-      roughness: 0.82,
+      roughness: 0.76,
+      envMapIntensity: 1.35,
     }),
     6.5,
   )
+  // Break up the sunset glint with broad damp patches in world space.
+  const prepare = road.onBeforeCompile
+  road.onBeforeCompile = (shader, r) => {
+    prepare.call(road, shader, r)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      `
+      #include <roughnessmap_fragment>
+      vec2 street=vMapUv;
+      float film=sin(dot(street,vec2(.81,1.62)))+.45*sin(street.x*4.7-street.y*2.4)+.2*sin(street.y*15.);
+      float wet=smoothstep(.6,1.26,film+.28-diffuseColor.r);
+      roughnessFactor=mix(roughnessFactor,max(.16,roughnessFactor*.39),wet);
+      diffuseColor.rgb*=1.-wet*.19;
+    `,
+    )
+  }
   const paving = tiled(
     standard({
       map: t.concrete_pavement,

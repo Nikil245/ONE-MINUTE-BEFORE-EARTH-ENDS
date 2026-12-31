@@ -2,9 +2,9 @@ import * as T from 'three'
 import type { Kit } from './Kit'
 import { V, tau } from './Kit'
 import { Assembly, Sublevel, steel, ink, amber, readout, display } from './Sublevel'
-import portrait from '../../docs/screenshots/phase-2/03-front.jpg'
-import park from '../../docs/screenshots/central-park.jpg'
-import facility from '../../docs/screenshots/research-facility.jpg'
+import portrait from './prints/portrait.jpg'
+import park from './prints/central-park.jpg'
+import facility from './prints/research-facility.jpg'
 
 function images() {
   const card = display((g) => {
@@ -24,8 +24,7 @@ function images() {
     for (let i = 0; i < 43; i++) g.fillRect(484 + i * 5, 286, 1 + ((i * 7) % 4), 60)
     const photo = new Image()
     photo.onload = () => {
-      const w = photo.width * 0.105
-      g.drawImage(photo, photo.width * 0.5 - w / 2, photo.height * 0.135, w, w * 1.25, 26, 95, 205, 256)
+      g.drawImage(photo, 26, 95, 205, 256)
       card.map!.needsUpdate = true
     }
     photo.src = portrait

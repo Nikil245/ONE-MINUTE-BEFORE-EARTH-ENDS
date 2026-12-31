@@ -196,7 +196,7 @@ export class Aftermath {
       this.ash.instanceMatrix.needsUpdate = true
     }
   }
-  sample(l: Timeline) {
+  sample(l: Timeline, bump = 0) {
     const phase = l.phase,
       t = l.elapsed,
       c = this.r.camera
@@ -205,7 +205,10 @@ export class Aftermath {
     const impact = phase === 'impact' || (vault && t >= 3 && t < 6.2),
       back = phase === 'rewinding',
       win = l.ending === 'humanity' || l.ending === 'break-loop'
-    const damage = l.damage,
+    // Ease only the first second of the destruction shot. Use the same
+    // curve in reverse. The mission clock and impact duration stay exact.
+    const d = l.damage
+    const damage = !vault && d < 1 ? d * (1 - 0.58 * (1 - d) ** 2) : d,
       time = l.approach
     if (phase === 'respawning') this.wake(t)
     if (impact || back) {
@@ -244,7 +247,9 @@ export class Aftermath {
     fog.density = 0.00339 + 0.00136 * alarm
     const shake =
       (this.prefs.reduceShake ? 0 : 1) *
-      (damage > 0 ? 0.025 * (1 - s(damage, 0.6, 3.4)) : 0.007 * s(time, 50, 60))
+      (damage > 0
+        ? 0.025 * (1 - s(damage, 0.6, 3.4))
+        : 0.007 * s(time, 50, 60) + (phase === 'playing' ? 0.026 * bump : 0))
     const clock = time + damage
     if (shake) {
       c.quaternion.multiply(this.angle.setFromAxisAngle(up, shake * Math.sin(35 * clock)))

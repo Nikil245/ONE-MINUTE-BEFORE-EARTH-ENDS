@@ -29,6 +29,9 @@ export interface Preferences {
   preset: Preset
   sensitivity: number
   sound: boolean
+  voiceVolume: number
+  subtitles: boolean
+  minimap: boolean
   reduceShake: boolean
   reduceFlash: boolean
 }
@@ -37,6 +40,9 @@ export function preferences(): Preferences {
     preset: 'High',
     sensitivity: 1,
     sound: true,
+    voiceVolume: 0.85,
+    subtitles: true,
+    minimap: true,
     reduceShake: false,
     reduceFlash: false,
   }
@@ -49,7 +55,13 @@ export function preferences(): Preferences {
       p.sensitivity <= 2 &&
       typeof p.sound === 'boolean'
     )
-      return { ...defaults, ...p }
+      return {
+        ...defaults,
+        ...p,
+        voiceVolume: Number.isFinite(p.voiceVolume)
+          ? Math.min(1, Math.max(0, p.voiceVolume))
+          : defaults.voiceVolume,
+      }
   } catch {
     /* Storage may be disabled. */
   }

@@ -1,3 +1,4 @@
+import { forget, notes } from '../life/Overheard'
 import { Vector3 } from 'three'
 import { clues, endings, type Clue, type Ending } from '../loop/Endings'
 import type { Loop } from '../loop/Loop'
@@ -47,6 +48,16 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
       if (!found) row.className = 'unknown'
       entries.append(row)
     }
+    const heard = get('heard')
+    heard.replaceChildren()
+    for (const line of notes()) {
+      const row = tag(
+        'p',
+        '00:' + String(Math.ceil(60 - line.time)).padStart(2, '0') + '   “' + line.text + '”',
+      )
+      heard.append(row)
+    }
+    get('conversations').hidden = !heard.childElementCount
     shelf.replaceChildren()
     for (const [i, id] of (['humanity', 'bunker', 'scientist', 'break-loop'] as Ending[]).entries()) {
       const found = clock.endings.has(id)
@@ -75,8 +86,6 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
     get('tracks').hidden = clock.final
     get('erase').hidden = true
     get('fresh').hidden = false
-    sheet.hidden = false
-    modal.querySelector('form')!.hidden = true
     open()
   }
   get('fresh').onclick = () => {
@@ -88,6 +97,7 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
     get('erase').hidden = true
   }
   get('confirmErase').onclick = () => {
+    forget()
     clock.fresh()
     game.pin = undefined
     modal.close()

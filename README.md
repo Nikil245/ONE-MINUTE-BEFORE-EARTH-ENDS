@@ -4,6 +4,10 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
+**Phase 7 adds voices, street broadcasts and a live minimap.** Stay near the fountain for the start of the minute to hear the same conversation recur. Press **J** to review what you overheard or **M** to see the city. The amber diamond follows your current objective. The red car marks the parked Comet.
+
+[Watch 89 seconds of gameplay with stereo sound](docs/recordings/phase-7.mp4) · [Phase 7 gallery and test results](docs/PHASE_7_PROGRESS.md)
+
 **Phase 6 brings the streets to life.** Watch the park and the crossings as the countdown changes. Graphics presets adjust the population from 25 pedestrians and 12 cars to 40 pedestrians and 18 cars.
 
 [Watch the city and reversal](docs/recordings/phase-6.mp4) · [City life gallery and results](docs/PHASE_6_PROGRESS.md)
@@ -58,7 +62,8 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | Space during a repeat rewind | Skip to the fountain |
 | Enter after an ending | Replay from Loop 01. Restart mission resets launch authorization after Humanity Saved. Continue with memories keeps the current discoveries and increments the loop. |
 | J | Pause to review clues, pin a destination or start fresh. Clearing progress requires confirmation. |
-| Tab | Open settings for graphics, mouse sensitivity, sound, camera shake and flash intensity |
+| M | Switch between local map and city overview. You can also click the map with the pointer unlocked. |
+| Tab | Adjust graphics, sensitivity, sound, voice volume, subtitles, minimap, camera shake and flashes. |
 
 Follow the north walk past the coupe to Bridge Avenue. Go east on Park North for Meridian Research or west for Coastal Defense. Find houses in the south and the promenade around the perimeter. Look for a way into the secured research facility. The far shore is scenery, and the playable bridge ends at a road closure.
 

@@ -1,10 +1,11 @@
 // Record an input trace with deterministic physics. Play it against the unmodified
 // preview build using wall time and DOM input alone. Requires a steady 60 Hz GPU.
 import { chromium } from 'playwright-core'
+import { driveFromMap } from '../phase-7/hud-route.mjs'
 import { startRoute } from './routes.mjs'
 import assert from 'node:assert/strict'
-// Steering inputs can drift from the recorded line at the kerb in a variable-rate
-// vehicle run. Use the tighter on-foot deadline by default and opt in to the car.
+// Use the tighter on-foot deadline by default. The Comet follows HUD feedback
+// to compensate for steering drift when animation frames vary in length.
 const route = process.env.COMET === '1' ? 'car' : 'break-loop'
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
@@ -47,7 +48,9 @@ try {
   await preview.waitForSelector('#enter:visible')
   await preview.click('#enter')
   await preview.waitForTimeout(750)
-  const result = await preview.evaluate(async (trace) => {
+  // Keep the original blind replay as an explicit timing diagnostic.
+  // Both variants must earn the same ending inside the same minute.
+  const replay = async (trace) => {
     if ('review' in window) throw Error('Production exposes test controls')
     const raf = () => new Promise(requestAnimationFrame)
     const start = await raf()
@@ -86,7 +89,11 @@ try {
       p95: intervals.sort((a, b) => a - b)[Math.floor(0.95 * frames)],
       endings: JSON.parse(localStorage.getItem('t60.progress.v1')).endings,
     }
-  }, trace)
+  }
+  const result =
+    route === 'car' && process.env.OPEN_LOOP !== '1'
+      ? await preview.evaluate(driveFromMap)
+      : await preview.evaluate(replay, trace)
   console.log(route, result)
   assert.ok(result.endings.includes('break-loop') && result.seconds < 60)
 } finally {

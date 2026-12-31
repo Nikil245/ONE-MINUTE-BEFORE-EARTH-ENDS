@@ -7,7 +7,15 @@ export class StreetSound {
   private gains: GainNode[] = []
   private voices: OscillatorNode[] = []
   constructor(private ctx: BaseAudioContext) {
-    for (const type of ['triangle', 'sine', 'sawtooth', 'triangle', 'sine'] as const) {
+    for (const type of [
+      'triangle',
+      'sine',
+      'sawtooth',
+      'triangle',
+      'sine',
+      'triangle',
+      'sawtooth',
+    ] as const) {
       const voice = ctx.createOscillator(),
         gain = ctx.createGain()
       gain.gain.value = 0
@@ -26,7 +34,8 @@ export class StreetSound {
     const t = sim.time
     let near = 0,
       frequency = 0,
-      horn = 0
+      horn = 0,
+      knock = sim.impact
     for (let i = 0; i < sim.carCount; i++) {
       const car = sim.cars[i]
       if (car.parked) continue
@@ -35,6 +44,9 @@ export class StreetSound {
       const d = Math.hypot(x, z)
       const volume = 1 / (1 + 0.006 * d * d)
       const speed = car.track.speed
+      const { hit, blocked } = car.contact
+      if (hit > 0.7) knock = Math.max(knock, Math.sqrt(volume) * Math.exp(-18 * (1 - hit)))
+      if (blocked > 0.95 && (blocked - 0.95) % 4.5 < 0.31) horn = Math.max(horn, Math.sqrt(volume))
       if (volume > near) {
         near = volume
         frequency =
@@ -46,8 +58,10 @@ export class StreetSound {
     }
     const tone = (i: number, hz: number, level: number) => {
       this.voices[i].frequency.setTargetAtTime(hz, at, 0.052)
-      this.gains[i].gain.setTargetAtTime(level, at, i === 2 || i === 3 ? 0.018 : 0.12)
+      this.gains[i].gain.setTargetAtTime(level, at, i >= 5 ? 0.007 : i === 2 || i === 3 ? 0.018 : 0.12)
     }
+    tone(5, 70 + knock * 108, 0.24 * knock)
+    tone(6, 187 + knock * 344, 0.052 * knock)
     tone(0, frequency, 0.053 * near)
     tone(1, frequency * 2.01, 0.024 * near)
     tone(2, 382, 0.018 * horn)

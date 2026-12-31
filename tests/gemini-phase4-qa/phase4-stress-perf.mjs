@@ -170,13 +170,16 @@ async function main() {
         // Warm up late-phase effects once so all shaders/programs are compiled
         render(59)
         render(1.5)
-        render(2.5)
+        render(3.1) // finish the 3.6 s impact after the first 0.5 s
         render(6.4)
         render(2.0)
-        // Warm up victory shaders too
+        // Visit the same frames as the measured replays. A single jump
+        // to the ending skips the interceptor's first WebGL upload.
         l.discover()
-        l.launch()
-        render(9.0)
+        if (!l.launch()) throw Error('Victory warm-up failed to launch')
+        render(1.5)
+        render(3.0)
+        render(4.0)
         document.querySelector('#replay').click()
         render(0)
 

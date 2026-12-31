@@ -55,6 +55,7 @@ export class Walker {
   private readonly radius: number
   private readonly length: number
   private readonly exit: number
+  guide = 0
   crossing = false
   approach = Infinity
   waiting = false
@@ -171,6 +172,7 @@ export class Walker {
     this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * this.look * (this.chair ? 0.14 : 1)
   }
   target(t: number) {
+    if (this.id === 7 && t >= 0.5 && t < 10.45) return 0
     if (this.chair && t < this.flee) return 0
     if (this.waiting)
       return Math.min(t >= this.flee ? 4 : this.pace, Math.sqrt(11 * Math.max(0, this.approach)))

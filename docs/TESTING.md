@@ -1,3 +1,35 @@
+# Phase 7 verification
+
+[Results, media and remaining limits](PHASE_7_PROGRESS.md). Run `npm run build` and start the two Vite servers as described under Phase 5. Use an empty browser profile and run one GPU workload at a time. The final QA cross-browser script needs the Playwright Firefox executable to run both browsers. Check the browser list and the click results in its output.
+
+```sh
+node tests/phase-7/contacts.mjs
+node tests/phase-7/obstructions.mjs
+node tests/phase-7/voices.mjs
+node tests/phase-7/gestures.mjs
+node tests/phase-7/map.mjs
+node tests/phase-7/brakes.mjs
+node tests/phase-7/shadows.mjs
+node tests/phase-7/geometry.mjs
+node tests/phase-6/city-life.mjs
+node tests/final-qa/verify-endings-and-life.mjs
+node tests/final-qa/cross-browser-prod.mjs
+node tests/phase-5/production-route.mjs
+COMET=1 node tests/phase-5/production-route.mjs
+```
+
+The contacts test compares projected shadow positions with the rendered instance IDs during forced incursions. The old QA field `pedShadowOrphaned` simply compares shadow counts and also returns true when both body and shadow stay visible. Obstructions samples 1,800 ticks per scenario. Voices checks stereo PCM and silence, the Journal, reload and clearing. Map covers controls, hidden destinations and rapid panel changes. Brakes straddles the exact impact boundary. Shadows counts actual sun shadow updates at cell boundaries. Geometry checks the identity of meshes first registered during the interceptor shot and verifies stable counts over four replays. The production Comet driver in `hud-route.mjs` runs inside the preview page via the Phase 5 harness. It requires the default visible map.
+
+To refresh the continuous gameplay and stills with Chrome and FFmpeg, run the commands below. Add `STILLS=1` to the first command for just the gameplay frames. Save the two UI shots separately to avoid replacing the movie frames with test fixtures.
+
+```sh
+PHASE7=1 node scripts/record-city.mjs
+out=$(mktemp -d)
+OUT="$out" node tests/phase-7/map.mjs
+OUT="$out" node tests/phase-7/voices.mjs
+cp "$out"/{settings,journal}.jpg docs/screenshots/phase-7/
+```
+
 # Phase 6 verification
 
 See the [city life report](PHASE_6_PROGRESS.md). Keep the development and preview servers on ports 5173 and 4173 as described below. Run one browser suite at a time.
@@ -28,7 +60,7 @@ node tests/phase-5/profile.mjs
 - Gameplay walks and drives from spawn using keyboard and mouse events. Each tick advances the actual controllers by 1/60 s. It checks all four ending screens, two final routes, journal completion and reload.
 - Regression uses targeted fixtures to test migration, frame stalls, audio, pause, failed attempts, door interruptions, sight lines, lab physics, repeated resets and cleanup.
 - Preview checks live production controls and debug isolation. To repeat with Firefox, install the matching browser with `npx playwright-core install firefox` and set `FIREFOX=1` for the preview test.
-- The production route records a successful input trace and the save earned before the final run on development. It copies that save into a fresh preview context and replays only input events against the real clock. It needs a steady 60 Hz display. The default route sprints. The optional Comet replay is more sensitive to frame timing because the identical steering events can leave the car in a slightly different spot. The script reports the visible prompt at each interaction. Check the regular gameplay test for repeatable vehicle coverage.
+- The production route records a successful input trace and the save earned before the final run on development. It copies that save into a fresh preview context and replays only input events against the real clock. It needs a steady 60 Hz display. The default route sprints. The Comet run now reads the live HUD to steer and brake. Use `OPEN_LOOP=1 COMET=1` to diagnose the original timing-sensitive input trace. The script reports the visible prompt at each interaction. Check the regular gameplay test for repeatable vehicle coverage.
 - The scene profiler measures actual animation frame intervals while stepping one gameplay tick per frame. It skips travel between samples. The separate production route measures sustained play.
 
 To refresh only Phase 5 media, run both gameplay and regression with `STILLS=1`, then `node scripts/record-endings.mjs` with FFmpeg installed. The recorder samples deterministic gameplay and renders the game's Web Audio graph offline.

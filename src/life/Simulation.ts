@@ -1,5 +1,6 @@
 import { MathUtils, type Vector3 } from 'three'
 import { fleet, Lane, light, population } from './Lanes'
+import { Contact, Obstacles } from './Contact'
 import { Walker } from './Walks'
 import type { Timeline } from '../loop/Timeline'
 import type { Preset } from '../config'
@@ -55,6 +56,7 @@ class DrivePath extends Track {
 }
 export class Car extends Lane {
   readonly track = new DrivePath()
+  readonly contact = new Contact()
   readonly origin: number
   readonly cruise: number
   readonly abandon: boolean
@@ -85,16 +87,23 @@ export class Car extends Lane {
 
 export class Simulation {
   readonly cars = fleet.map((row, id) => new Car(id, row))
-  readonly people = Array.from({ length: 40 }, (_, i) => Object.assign(new Walker(i), { track: new Gait() }))
+  readonly people = Array.from({ length: 40 }, (_, i) =>
+    Object.assign(new Walker(i), { track: new Gait(), contact: new Contact() }),
+  )
+  readonly visible = new Uint8Array(40)
+  private obstacles: Obstacles
+  onFoot = true
   carCount = 0
   count = 0
   time = 0
+  impact = 0
   private last = 0
   private loop = 0
   constructor(
     private feet: Vector3,
     private comet: Comet,
   ) {
+    this.obstacles = new Obstacles(comet.root, feet)
     for (const car of this.cars) {
       car.track.speed = car.cruise
       car.place(0)
@@ -111,16 +120,58 @@ export class Simulation {
     this.place(-lead)
     for (let i = 1 - lead; i <= 0; i++) this.step(i)
   }
-  private place(tick: number) {
+  private place(tick: number, step = false) {
     const t = tick / hz
+    if (step) this.obstacles.sample(tick === 1)
     for (const car of this.cars) {
       car.track.read(tick)
       car.place(t)
+      const c = car.contact
+      if (step) {
+        c.relax(3.4)
+        car.x += c.x
+        car.z += c.z
+        const ox = c.x,
+          oz = c.z
+        this.obstacles.vehicle(car, this.onFoot)
+        car.x -= ox
+        car.z -= oz
+        c.write(tick)
+      }
+      c.read(tick)
+      car.x += c.x
+      car.z += c.z
+      if (c.hit > 0.25) car.brake = true
     }
     for (const person of this.people) {
       person.track.read(tick)
       person.sample(person.track.distance, t)
+      const c = person.contact
+      if (step) {
+        c.relax(1.6)
+        const ox = c.x,
+          oz = c.z
+        person.p.x += ox
+        person.p.z += oz
+        this.obstacles.person(person, c, this.cars, this.onFoot)
+        person.p.x -= ox
+        person.p.z -= oz
+        c.write(tick)
+      }
+      c.read(tick)
+      person.p.x += c.x
+      person.p.z += c.z
     }
+    const [seated, , , , companion, helper, , friend] = this.people
+    const conversation = smoothstep(t, 0.45, 1.45) * (1 - smoothstep(t, 9.82, 10.55))
+    const turn = Math.atan2(seated.p.x - friend.p.x, seated.p.z - friend.p.z) - friend.yaw
+    friend.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * conversation
+    seated.yaw -= 0.38 * conversation
+    // At the west exit, glance back and reach for the trailing runner.
+    helper.guide =
+      smoothstep(t, 33.4, 34.1) *
+      (1 - smoothstep(t, 36.5, 37.1)) *
+      (1 - smoothstep(helper.p.distanceToSquared(companion.p), 4, 16))
   }
   private drive(car: Car, t: number) {
     const { x, z, dx, dz, stop, track } = car
@@ -134,14 +185,46 @@ export class Simulation {
     // to rest on its straight sections only, leaving the intersections open.
     if (car.abandon && t >= 40 && !car.bend && stop > 2 && stop < 28 && track.speed ** 2 / 12 < stop - 2)
       target = 0
-    const yieldTo = (ox: number, oz: number, margin: number, width: number) => {
+    let blocked = 0
+    const c = car.contact
+    if (!this.onFoot && c.passing === 1) c.passing = 0
+    let passingShift = 0
+    let waiting = false,
+      giveRoom = 0
+    for (const other of this.cars) {
+      if (other.direction === car.direction || car.road !== other.road) continue
+      const ahead = (other.x - x) * dx + (other.z - z) * dz
+      if (ahead <= 0 || ahead > 46 || Math.abs((other.x - x) * dz - (other.z - z) * dx) > 9) continue
+      if (other.contact.passing || other.track.clearance < -0.75) {
+        const buffer = other.contact.passing === 2 ? 23 : 10
+        target = Math.min(target, limit(ahead - buffer))
+        giveRoom = 0.82
+      }
+      if (ahead < 24 + other.track.speed ** 2 / 11) waiting = true
+    }
+    const yieldTo = (ox: number, oz: number, margin: number, width: number, kind: 1 | 2) => {
       const rx = ox - x,
         rz = oz - z
-      if (Math.abs(rx) > 27 || Math.abs(rz) > 27) return
+      if (Math.abs(rx) > 27 || Math.abs(rz) > 27) {
+        if (c.passing === kind) c.passing = 0
+        return
+      }
       const ahead = rx * dx + rz * dz
-      if (ahead > 0 && Math.abs(rx * dz - rz * dx) < width) target = Math.min(target, limit(ahead - margin))
+      const side = rz * dx - rx * dz
+      if (c.passing === kind) {
+        if (ahead < -margin || ahead > 11 || Math.abs(side - track.clearance) > width + 0.5) c.passing = 0
+        else {
+          passingShift = clamp(side - track.clearance - (kind === 1 ? 1.47 : width + 0.08), -3.4, -0.3)
+          target = Math.min(target, Math.abs(side) < (kind === 1 ? 1.4 : width) ? 0.55 : 4)
+          return
+        }
+      }
+      if (ahead > 0 && Math.abs(side) < width) {
+        if (ahead < margin + 1) blocked = kind
+        target = Math.min(target, limit(ahead - margin))
+      }
     }
-    if (this.feet.y > -1) yieldTo(this.feet.x, this.feet.z, 3.6, 1.76)
+    if (this.onFoot && this.feet.y > -1) yieldTo(this.feet.x, this.feet.z, 3.6, 1.76, 1)
     const root = this.comet.root
     const a = root.rotation.y
     const dot = Math.abs(dx * Math.cos(a) - dz * Math.sin(a))
@@ -154,9 +237,7 @@ export class Simulation {
     const separation = Math.abs(rx * dx + rz * dz)
     const space = smoothstep(lateral, 0.2, 1.1) * (1 - smoothstep(lateral, 2, 2.55))
     const shift = 0.65 * space * (1 - smoothstep(separation, 6, 24)) * (1 - smoothstep(across, 0.08, 0.6))
-    const rate = Math.min(1.15, track.speed * 0.17) / hz
-    track.clearance += clamp(shift - track.clearance, -rate, rate)
-    yieldTo(root.position.x, root.position.z, 2.9 + 2.35 * dot + across, 1.21 + dot + 2.35 * across)
+    yieldTo(root.position.x, root.position.z, 2.9 + 2.35 * dot + across, 1.21 + dot + 2.35 * across, 2)
     for (const other of this.cars) {
       if (other === car || car.road !== other.road || car.direction !== other.direction) continue
       const gap = MathUtils.euclideanModulo(
@@ -170,6 +251,18 @@ export class Simulation {
         const d = car.crossingDistance(w)
         if (d > 0) target = Math.min(target, limit(d - 3.5))
       }
+    // Wait and sound the horn first. Reserve the opposing lane only
+    // on a straight with enough space to return before the next bend.
+    if (blocked && !waiting && !c.passing && c.blocked > 1.8 && !car.bend && !car.parked && stop > -1)
+      c.passing = blocked
+    const rate =
+      (giveRoom || c.passing || track.clearance < 0 ? 1.62 : Math.min(1.15, track.speed * 0.17)) / hz
+    track.clearance += clamp((passingShift || Math.max(giveRoom, shift)) - track.clearance, -rate, rate)
+    c.blocked = blocked && track.speed < 1 && !car.parked ? c.blocked + 1 / hz : 0
+    if (c.hit > 0.18) {
+      target = 0
+      track.speed = 0
+    }
     track.move(target, 3.5, 8)
     if (target === 0 && track.speed < 0.2) track.speed = 0
   }
@@ -182,6 +275,7 @@ export class Simulation {
     for (const w of this.people) {
       const { track, p } = w
       let target = w.target(t)
+      if (w.guide > 0) target *= 1 - w.guide * 0.14
       let hold = w.waiting
       if (target > 0) {
         const dx = Math.sin(w.yaw),
@@ -191,6 +285,9 @@ export class Simulation {
           const x = other.p.x - p.x,
             z = other.p.z - p.z
           if (x * x + z * z > 4) continue
+          // Crossing paths use the lateral separation pass. Braking both
+          // sides of a head-on meeting would lock the west promenade.
+          if (w.park && (Math.cos(w.yaw - other.yaw) < 0.42 || (other.id === 7 && t < 10.5))) continue
           const gap = dx * x + dz * z
           if (gap > 0 && Math.abs(dx * z - dz * x) < 0.61)
             target = Math.min(target, Math.max(0, (gap - 0.78) * 3))
@@ -212,7 +309,7 @@ export class Simulation {
       track.stride += track.speed / (hz * w.height * (t >= w.flee ? 2.565 : 1.602))
       track.write(i)
     }
-    this.place(i)
+    this.place(i, i > 0)
   }
   advance(clock: Timeline, preset: Preset, intro: number) {
     ;[this.count, this.carCount] = population[preset]
@@ -229,6 +326,15 @@ export class Simulation {
       while (this.last < Math.ceil(tick)) this.step(++this.last)
     }
     this.place(tick)
+    if (!this.onFoot)
+      for (let i = 0; i < this.carCount; i++) {
+        const car = this.cars[i]
+        if (
+          car.contact.hit > 0.72 &&
+          Math.hypot(car.x - this.comet.root.position.x, car.z - this.comet.root.position.z) < 6
+        )
+          this.impact = Math.max(this.impact, 0.62 * car.contact.hit ** 6)
+      }
     // Side-step passing pedestrians where the promenade meets the kerb.
     // Presentation offsets never feed back into the recorded route.
     for (let i = 0; i < 12; i++) {

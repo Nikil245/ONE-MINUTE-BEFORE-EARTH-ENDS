@@ -36,10 +36,11 @@ export class Vehicle {
     this.driver = new Driver(hero, car)
   }
   available(side: number) {
-    // A forced passenger exit must not strand the player against a wall.
-    if (side !== this.side) return false
+    // The road-facing passenger door is a fallback. The driver door
+    // remains available even after a forced passenger exit.
     const local = this.car.root.worldToLocal(this.physics.feet.clone())
-    return local.z * side > 1 && Math.abs(local.y) < 0.3
+    if (local.z * side <= 0.72 || Math.abs(local.y) >= 0.55) return false
+    return side > 0 || this.side < 0 || (!this.space(1, true) && !this.space(1, false))
   }
   private message(text: string) {
     this.notice.textContent = text
@@ -54,7 +55,7 @@ export class Vehicle {
     this.landing.addScaledVector(new T.Vector3(0, 0, side).applyQuaternion(this.car.root.quaternion), 0.34)
     return this.physics.landing(this.landing, this.drive.collider, this.drive.yaw, side)
   }
-  enter(distance: number, side: number) {
+  enter(distance: number, side: number, carry = 0) {
     // Entry and exit anchors differ by 4 cm. At a kerb, also try the exact
     // clearance test that allowed the driver to get out.
     if (!this.space(side, true) && (side < 0 || !this.space(side, false))) {
@@ -65,7 +66,8 @@ export class Vehicle {
     this.physics.suspend()
     this.driver.start(this.landing, side, true)
     this.camera.begin(distance)
-    this.elapsed = 0
+    this.side = side
+    this.elapsed = Math.max(0, carry)
     this.notice.hidden = true
     return true
   }
@@ -84,7 +86,6 @@ export class Vehicle {
     this.drive.park()
     this.driver.start(this.landing, this.side, false)
     this.camera.begin(this.camera.distance)
-    this.elapsed = 0
     this.meter.hidden = this.notice.hidden = true
     return true
   }
@@ -128,7 +129,7 @@ export class Vehicle {
     this.driver.pose(entering ? progress : 1 - progress, entering, dt)
     this.camera.update(dt, mode, progress, this.landing, this.side)
     if (progress < 1) return mode
-    this.elapsed = 0
+    this.elapsed = Math.max(0, this.elapsed - duration)
     if (entering) {
       this.audio.motor?.ignite()
       this.showSpeed()
@@ -142,6 +143,9 @@ export class Vehicle {
     this.physics.step(new T.Vector3(), false)
     this.hero.place(this.physics.feet, this.car.root.rotation.y + (this.side > 0 ? Math.PI : 0))
     return 'walk'
+  }
+  get remainder() {
+    return this.elapsed
   }
   reset() {
     this.side = 1

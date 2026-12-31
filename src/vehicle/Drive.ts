@@ -26,6 +26,7 @@ export class Drive {
   speed = 0
   slip = 0
   steer = 0
+  impact = 0
   braking = false
   lights = false
   constructor(
@@ -49,6 +50,7 @@ export class Drive {
   }
   park() {
     this.speed = this.slip = this.steer = this.reverseHold = 0
+    this.impact = 0
     this.braking = false
     this.body.setLinvel(zero, false)
     this.body.setAngvel(zero, false)
@@ -112,9 +114,13 @@ export class Drive {
     }
     this.position.set(pos.x, height, pos.z)
     if (Math.abs(pos.y - height) > 0.0001) b.setTranslation(this.position, true)
+    this.impact = Math.max(this.impact * 0.84, clamp((Math.abs(v - this.speed) - 1.2) / 8, 0, 1))
+    const [fl, fr, rl, rr] = this.suspension
+    const roll = (fl + rl - fr - rr) * 0.13
+    const pitch = (rl + rr - fl - fr) * 0.095
     const tilt = this.car.chassis.rotation
-    tilt.z = damp(tilt.z, clamp((old - this.speed) * 0.058, -0.018, 0.024), 8, dt)
-    tilt.x = damp(tilt.x, clamp(-v * rate * 0.0013, -0.03, 0.03), 9, dt)
+    tilt.z = damp(tilt.z, clamp((old - this.speed) * 0.082 + pitch, -0.034, 0.043), 8, dt)
+    tilt.x = damp(tilt.x, clamp(-v * rate * 0.0015 + roll, -0.045, 0.045), 9, dt)
   }
   sample(alpha: number, running: boolean) {
     const car = this.car

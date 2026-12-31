@@ -1,6 +1,7 @@
 import { Simulation } from './life/Simulation'
 import { Crowd } from './life/Crowd'
 import { Traffic } from './life/Traffic'
+import { Minimap } from './ui/Minimap'
 import { journal } from './ui/Journal'
 import { lab } from './world/Lab'
 import { vault } from './world/Vault'
@@ -8,6 +9,7 @@ import { Secrets } from './loop/Secrets'
 import { Aftermath } from './loop/Aftermath'
 import { Loop } from './loop/Loop'
 import { terminals } from './loop/Terminals'
+import { TyreTrail } from './vehicle/TyreTrail'
 import { Vehicle } from './vehicle/Vehicle'
 import { Comet } from './vehicle/Comet'
 import './ui/style.css'
@@ -35,7 +37,7 @@ const stage = get('#stage'),
   hint = get('#hint'),
   modal = get<HTMLDialogElement>('dialog')
 const preset = get<HTMLSelectElement>('select'),
-  sensitivity = get<HTMLInputElement>('[type=range]'),
+  sensitivity = get<HTMLInputElement>('#sensitivity'),
   sound = get<HTMLInputElement>('#sound')
 const prefs = preferences(),
   assets = new Assets(),
@@ -55,7 +57,7 @@ function syncPause() {
   }
   then = performance.now()
 }
-for (const key of ['reduceFlash', 'reduceShake'] as const) {
+for (const key of ['reduceFlash', 'reduceShake', 'subtitles', 'minimap'] as const) {
   const input = get<HTMLInputElement>('#' + key)
   input.checked = prefs[key]
   input.onchange = () => {
@@ -79,6 +81,12 @@ function save() {
   get('#audio svg').style.opacity = prefs.sound ? '1' : '.5'
   if (title.hidden) audio.enable(prefs.sound)
 }
+const volume = get<HTMLInputElement>('#voiceVolume')
+volume.value = String(prefs.voiceVolume)
+volume.oninput = () => {
+  prefs.voiceVolume = Number(volume.value)
+  save()
+}
 preset.value = prefs.preset
 sensitivity.value = String(prefs.sensitivity)
 save()
@@ -96,8 +104,10 @@ get('#audio').onclick = sound.onchange = () => {
   save()
 }
 let showJournal: (() => void) | undefined
-function settings() {
+function openPanel(journal: boolean) {
   if (modal.open) return
+  modal.querySelector('form')!.hidden = journal
+  get('#journal').hidden = !journal
   if (explorer) {
     explorer.locked = true
     explorer.clear()
@@ -106,8 +116,10 @@ function settings() {
   modal.showModal()
   syncPause()
 }
-get('#settings').onclick = settings
+get('#settings').onclick = () => openPanel(false)
 modal.onclose = () => {
+  // Close is queued. J followed by Tab can already have opened the other panel.
+  if (modal.open) return
   modal.querySelector('form')!.hidden = false
   get('#journal').hidden = true
   syncPause()
@@ -117,6 +129,14 @@ modal.onclose = () => {
   }
 }
 const events = new AbortController()
+// A pending requestPointerLock can finish after the next panel opens.
+document.addEventListener(
+  'pointerlockchange',
+  () => {
+    if (modal.open && document.pointerLockElement) document.exitPointerLock()
+  },
+  { signal: events.signal },
+)
 addEventListener(
   'keydown',
   (e) => {
@@ -139,7 +159,7 @@ addEventListener(
       }
     } else if (e.code === 'Tab') {
       e.preventDefault()
-      settings()
+      openPanel(false)
     }
   },
   { signal: events.signal },
@@ -175,6 +195,7 @@ async function main() {
   k.seal()
   const comet = new Comet(k)
 
+  const map = new Minimap(k, events.signal)
   const life = new Simulation(physics.feet, comet)
   const traffic = new Traffic(k)
   const crowd = new Crowd(renderer.scene, assets.protagonist)
@@ -192,9 +213,10 @@ async function main() {
   const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs, vehicle))
   const game = (loop = new Loop(control, renderer, targets))
   const secrets = new Secrets(game, control, shelter, hero, research, site)
-  showJournal = journal(game, modal, settings)
+  showJournal = journal(game, modal, () => openPanel(true))
   get('#openJournal').hidden = false
   const effects = new Aftermath(renderer, k, hero, sky.alarm, prefs)
+  const tyres = new TyreTrail(renderer.scene)
   let taught = false
   control.onMode = () => {
     if (control.mode === 'walk') game.clock.begin()
@@ -224,6 +246,9 @@ async function main() {
   function advance(dt: number) {
     if (game.clock.paused) return
     game.update(dt, k.time.value)
+    tyres.sample(game.clock, vehicle.drive, control.mode === 'driving')
+    life.impact = vehicle.drive.impact
+    life.onFoot = control.mode === 'walk'
     life.advance(game.clock, prefs.preset, control.introTime)
     if (game.clock.phase === 'intro') {
       k.time.value += dt
@@ -236,16 +261,19 @@ async function main() {
   function render(dt: number) {
     advance(dt)
     if (control.mode === 'walk' && game.clock.elapsed >= 7) hint.hidden = true
-    const flash = effects.sample(game.clock)
+    tyres.draw(life.time)
+    const flash = effects.sample(game.clock, control.mode === 'driving' ? life.impact : 0)
     secrets.sample(renderer)
     game.display(effects.rock.body.visible ? effects.rock.body.position : null, flash)
+    map.draw(game, control, hero, camera, prefs.minimap)
     k.lod(camera.position, quality[prefs.preset].range)
     water(prefs.preset === 'Low')
     sky.update()
     signals(life.time)
+    crowd.draw(life, camera)
     traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash)
-    crowd.draw(life, camera, physics.feet, comet.root)
     if (prefs.sound) audio.street?.update(life, game.clock, camera.position)
+    audio.voices?.update(life, game.clock, camera, prefs)
     renderer.draw(hero)
     effects.restoreCamera()
     if (prefs.sound && !game.clock.paused) audio.warnings?.update(game.clock)
@@ -330,6 +358,7 @@ async function main() {
         life,
         crowd,
         traffic,
+        tyres,
         renderer,
         comet,
         vehicle,

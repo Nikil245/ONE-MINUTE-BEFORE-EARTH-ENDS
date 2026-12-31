@@ -1,6 +1,5 @@
 import * as T from 'three'
 import type { Kit } from '../world/Kit'
-import type { Comet } from '../vehicle/Comet'
 import type { Simulation } from './Simulation'
 
 const palette = [0x378496, 0xc58b33, 0x8a3a30, 0x2e4564, 0x507365, 0xddd7ca, 0x626970, 0x297278, 0x403e43]
@@ -77,7 +76,7 @@ export class Traffic {
     f.updateMatrix()
     this.shadows.setMatrixAt(this.shadows.count++, f.matrix)
   }
-  draw(sim: Simulation, eye: T.Vector3, feet: T.Vector3, comet: Comet, reduceFlash: boolean) {
+  draw(sim: Simulation, eye: T.Vector3, _feet: T.Vector3, _comet: unknown, reduceFlash: boolean) {
     const f = this.frame
     this.shadows.count = 0
     for (const part of this.parts) part.count = 0
@@ -86,28 +85,11 @@ export class Traffic {
       const { x, z, dx, dz, track } = car
       const dist = Math.hypot(x - eye.x, z - eye.z)
       if (dist > 220) continue
-      // Ambient actors never push a timed controller. Cull an incursion
-      // from the side or rear if the player drives directly into the pool.
-      const root = comet.root,
-        rx = root.position.x - x,
-        rz = root.position.z - z
-      const dot = Math.abs(dx * Math.cos(root.rotation.y) - dz * Math.sin(root.rotation.y))
-      const cross = Math.sqrt(Math.max(0, 1 - dot * dot))
-      if (
-        Math.abs(rx * dx + rz * dz) < 2.35 + 2.35 * dot + cross &&
-        Math.abs(rx * dz - rz * dx) < 1.08 + 1.05 * dot + 2.35 * cross
-      )
-        continue
-      if (
-        feet.y < 1.5 &&
-        feet.y > -1 &&
-        Math.abs((feet.x - x) * dx + (feet.z - z) * dz) < 2.61 &&
-        Math.abs((feet.x - x) * dz - (feet.z - z) * dx) < 1.3
-      )
-        continue
       const yaw = Math.atan2(dz, -dx)
       f.position.set(x, 0.014, z)
-      f.rotation.y = yaw
+      const hit = car.contact.hit
+      const rock = 0.067 * Math.sin((1 - hit) * 21) * hit ** 3
+      f.rotation.set(rock, yaw, rock * 0.66, 'YXZ')
       f.scale.setScalar(1)
       f.updateMatrix()
       for (const b of this.parts) {
@@ -133,7 +115,7 @@ export class Traffic {
     for (let i = 0; i < sim.count; i++) {
       const w = sim.people[i],
         p = w.p
-      if (p.distanceToSquared(eye) > 95 ** 2 || p.distanceToSquared(feet) < 0.34) continue
+      if (p.distanceToSquared(eye) > 95 ** 2 || !sim.visible[i]) continue
       this.shade(p.x, p.y + 0.012, p.z, 0, 1.12, 0.84)
       this.shade(p.x - 0.36, p.y + 0.01, p.z + 1.31, -0.265, 0.8, 3.74 - w.sit)
     }

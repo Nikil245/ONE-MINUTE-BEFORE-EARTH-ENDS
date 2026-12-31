@@ -63,6 +63,11 @@ export class Loop {
       control.capture()
     }
   }
+  get objective() {
+    return !this.clock.final && this.pin
+      ? this.pin.position
+      : this.targets[Number(this.clock.authorized)].position
+  }
   dismiss() {
     this.until = 0
   }
@@ -219,7 +224,7 @@ export class Loop {
       return
     }
     const pin = l.final ? undefined : this.pin
-    const target = pin?.position ?? this.targets[Number(l.authorized)].position
+    const target = this.objective
     const camera = this.renderer.camera
     camera.updateMatrixWorld()
     const pos =

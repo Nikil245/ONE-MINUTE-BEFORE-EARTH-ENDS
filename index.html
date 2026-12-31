@@ -92,8 +92,66 @@
       </div>
       <div id="memory"></div>
       <div id="waypoint"><i></i><span></span></div>
+      <button
+        id="radar"
+        type="button"
+        tabindex="-1"
+        hidden
+        aria-label="Toggle city overview (M)"
+        aria-pressed="false"
+      >
+        <svg viewBox="-90 -90 180 180" aria-hidden="true">
+          <defs>
+            <clipPath id="rim"><circle r="79" /></clipPath>
+            <linearGradient id="vision" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="#fff" stop-opacity="0" />
+              <stop offset="1" stop-color="#fff" stop-opacity=".52" />
+            </linearGradient>
+          </defs>
+          <circle r="87" fill="#09121bed" stroke="#ecdbb680" />
+          <g clip-path="url(#rim)">
+            <circle r="79" fill="#173c4d" />
+            <g id="mapWorld">
+              <image id="mapStreets" x="-200" y="-200" width="400" height="400" />
+              <path id="mapLab" fill="#354452" stroke="#9cabb4" stroke-width=".55" d="M101 -61h20v20h-20Z" />
+              <g id="mapKnown" stroke="#0e2225" stroke-width="1.5" fill="#6af9e0"></g>
+              <path id="mapLook" d="M0 0L-29 -43Q0 -63 29 -43Z" fill="url(#vision)" />
+              <g id="mapCar" fill="#ff6253" stroke="#151821" stroke-width="1.3">
+                <path d="M-8 -1L-5 -6H5L8 -1V5H5V3H-5V5H-8Z" />
+                <path d="M-5 -1L-3 -4H3L5 -1Z" fill="#171d21" stroke="none" />
+                <path stroke="#fff" stroke-width="2" d="M-6.5 1H-4M4 1H6.5" />
+              </g>
+              <g id="mapTarget" fill="#ffbd43" stroke="#1f1c1a" stroke-width="1.5">
+                <path d="M0 -10L10 0L0 10L-10 0Z" />
+                <circle r="3.1" fill="#2d2823" />
+              </g>
+              <path
+                id="mapPlayer"
+                d="M0 -11L8 8L0 5L-8 8Z"
+                fill="#fffaf0"
+                stroke="#101720"
+                stroke-linejoin="round"
+                stroke-width="2"
+              />
+            </g>
+          </g>
+          <circle
+            r="82"
+            fill="none"
+            stroke="#ead8b7"
+            stroke-opacity=".7"
+            stroke-width="3"
+            stroke-dasharray=".9 9.834"
+          />
+          <path d="M-88 0h7M81 0h7M0 81v7" stroke="#fff1cd" stroke-width="1.6" />
+          <circle cy="-80" r="9" fill="#111820" />
+          <text y="-76" text-anchor="middle" fill="#ffca6c" font-size="11" font-weight="800">N</text>
+        </svg>
+        <span>M</span>
+      </button>
       <div id="bearing">▲ &nbsp; ASTEROID</div>
       <div id="discovery" role="status" hidden></div>
+      <div id="speech" hidden><small></small><span></span></div>
       <div id="caption" hidden><small></small><strong></strong></div>
       <div id="shorten" hidden><kbd>Space</kbd> Skip rewind</div>
       <div id="ending" hidden>
@@ -123,9 +181,15 @@
           </select></label
         >
         <label
-          >Mouse sensitivity <input type="range" min=".2" max="2" step=".1" aria-label="Mouse sensitivity"
+          >Mouse sensitivity <input type="range" min=".2" max="2" step=".1" id="sensitivity" aria-label="Mouse sensitivity"
         /></label>
         <label>Sound <input id="sound" type="checkbox" /></label>
+        <label
+          >Voice volume
+          <input id="voiceVolume" aria-label="Voice volume" type="range" min="0" max="1" step=".05"
+        /></label>
+        <label>Subtitles <input id="subtitles" type="checkbox" /></label>
+        <label>Minimap <input id="minimap" type="checkbox" /></label>
         <label>Reduce camera shake <input id="reduceShake" type="checkbox" /></label>
         <label>Reduce flashes <input id="reduceFlash" type="checkbox" /></label>
         <h3>Exploration</h3>
@@ -138,8 +202,8 @@
           <dd>Mouse or drag</dd>
           <dt>Return to park</dt>
           <dd>R</dd>
-          <dt>Settings · Journal</dt>
-          <dd>Tab · J</dd>
+          <dt>Settings · Journal · Map</dt>
+          <dd>Tab · J · M</dd>
           <dt>Interact · Enter · Exit when stopped</dt>
           <dd>E</dd>
         </dl>
@@ -160,8 +224,7 @@
             <small id="summary"></small>
             <h2>Discovery journal</h2>
           </div>
-          <strong id="percentFound"></strong
-          ><button id="back" aria-label="Close journal">×</button>
+          <strong id="percentFound"></strong><button id="back" aria-label="Close journal">×</button>
         </header>
         <div id="pages">
           <section>
@@ -177,6 +240,10 @@
             </div>
           </section>
         </div>
+        <details id="conversations" hidden>
+          <summary>Overheard in the city</summary>
+          <div id="heard"></div>
+        </details>
         <div class="journalFoot">
           <span>J &nbsp; / &nbsp; Close</span><button id="fresh">Start a fresh adventure</button>
           <div id="erase" hidden>
