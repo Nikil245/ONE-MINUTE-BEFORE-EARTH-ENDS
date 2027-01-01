@@ -60,8 +60,9 @@ export class StreetSound {
       this.voices[i].frequency.setTargetAtTime(hz, at, 0.052)
       this.gains[i].gain.setTargetAtTime(level, at, i >= 5 ? 0.007 : i === 2 || i === 3 ? 0.018 : 0.12)
     }
-    tone(5, 70 + knock * 108, 0.24 * knock)
-    tone(6, 187 + knock * 344, 0.052 * knock)
+    // A short metallic attack over the longer, lower chassis thump.
+    tone(5, 54 + knock * 62, 0.28 * knock)
+    tone(6, 164 + knock * 472, 0.088 * knock ** 4)
     tone(0, frequency, 0.053 * near)
     tone(1, frequency * 2.01, 0.024 * near)
     tone(2, 382, 0.018 * horn)

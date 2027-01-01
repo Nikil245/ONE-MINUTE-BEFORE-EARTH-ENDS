@@ -159,6 +159,11 @@ export class Crowd {
       }
     }
     this.gestures.pose(b, w, t)
+    this.react(w)
+    this.upload(id)
+  }
+  private react(w: Pick<Simulation['people'][number], 'contact' | 'yaw'>) {
+    const b = this.bones
     const reaction = w.contact.hit
     const stumble = Math.sin(Math.PI * (1 - reaction) ** 0.63) * reaction * 1.45
     const lean = Math.min(1, Math.hypot(w.contact.x, w.contact.z))
@@ -173,7 +178,6 @@ export class Crowd {
       b.LeftUpLeg.rotateX(-sign * 0.33 * stumble)
       b.RightUpLeg.rotateX(sign * 0.33 * stumble)
     }
-    this.upload(id)
   }
   private upload(id: number) {
     this.rig.updateMatrixWorld(true)
@@ -253,6 +257,7 @@ export class Crowd {
               0.96,
             )
           }
+          this.react(w)
           this.upload(w.id)
           const f = this.frame
           f.position.copy(w.p)

@@ -59,9 +59,10 @@ export class Drive {
     this.prevYaw = this.yaw
     this.prevSpin = this.spin
     this.car.chassis.rotation.set(0, 0, 0)
+    this.physics.street?.sync(this.position, this.yaw, this.speed)
     this.sample(1, false)
   }
-  step(keys: ReadonlySet<string>) {
+  step(keys: ReadonlySet<string>, stopping = false) {
     const b = this.body
     const accelerator = keys.has('KeyW'),
       brake = keys.has('KeyS'),
@@ -69,26 +70,30 @@ export class Drive {
     const turn = Number(keys.has('KeyA')) - Number(keys.has('KeyD'))
     const old = this.speed,
       magnitude = Math.abs(old)
-    this.braking = hand || (brake && old >= 0) || (accelerator && old < 0)
+    this.braking = stopping || hand || (brake && old >= 0) || (accelerator && old < 0)
     let v = old
-    if (hand) v = approach(v, 12 * dt)
+    const deceleration = 18.5 + 1.5 * Math.min(1, magnitude / 16)
+    if (stopping) v = approach(v, (deceleration + 2) * dt)
+    else if (hand) v = approach(v, (13.2 + 0.08 * magnitude) * dt)
     else if (brake) {
-      if (v > 0) v = approach(v, 18 * dt)
-      else if (this.reverseHold >= 0.2) v = Math.max(-8, v - 7 * dt)
+      if (v > 0) v = approach(v, deceleration * dt)
+      else if (this.reverseHold >= 0.16) v = Math.max(-8, v - 7.5 * dt)
       this.reverseHold = v > 0 ? 0 : this.reverseHold + dt
-    } else if (accelerator) v = v < 0 ? approach(v, 18 * dt) : Math.min(24, v + (12 - 0.21 * v) * dt)
+    } else if (accelerator)
+      v = v < 0 ? approach(v, deceleration * dt) : Math.min(24, v + (12.5 - 0.23 * v) * dt)
     else v = approach(v, (1.75 + 0.006 * v * v) * dt)
-    if (!brake || hand) this.reverseHold = 0
-    this.steer = damp(this.steer, turn * 0.52, turn ? 8 : 12, dt)
-    const maxRate = 2.4 / (1 + 0.065 * magnitude)
+    if (!brake || hand || stopping) this.reverseHold = 0
+    this.steer = damp(this.steer, stopping ? 0 : turn * 0.52, turn ? 9 : 13, dt)
+    const maxRate = 2.46 / (1 + 0.068 * magnitude)
     const rate =
       (this.steer / 0.52) * Math.sign(v) * Math.min(Math.abs(v) * 0.195, maxRate) * (hand ? 1.16 : 1)
-    const side = approach(this.slip * Math.exp(-dt * (hand ? 2.4 : 11)), dt * 0.45)
+    const side = approach(this.slip * Math.exp(-dt * (stopping ? 18 : hand ? 2.7 : 13)), dt * 0.6)
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
     this.velocity.set(-c * v + s * side, 0, s * v + c * side)
-    b.setLinvel(this.velocity, true)
-    b.setAngvel(this.yawVelocity.set(0, rate, 0), true)
+    const fraction = this.physics.street?.sweep(this.position, this.yaw, this.velocity, rate, dt) ?? 1
+    b.setLinvel(this.velocity.multiplyScalar(fraction), true)
+    b.setAngvel(this.yawVelocity.set(0, rate * fraction, 0), true)
     this.before.copy(this.position)
     this.prevYaw = this.yaw
     this.prevSpin = this.spin
@@ -102,6 +107,11 @@ export class Drive {
       sin = Math.sin(this.yaw)
     this.speed = clamp(-cos * vel.x + sin * vel.z, -8, 24)
     this.slip = clamp(sin * vel.x + cos * vel.z, -6, 6)
+    if (fraction < 1) {
+      this.speed = this.slip = 0
+      b.setLinvel(zero, true)
+      b.setAngvel(zero, true)
+    }
     this.spin += ((pos.x - this.before.x) * -c + (pos.z - this.before.z) * s) / radius
     // Sample the four contact patches, independently of bumper contacts.
     let height = 0
@@ -113,13 +123,22 @@ export class Drive {
       height += this.suspension[i] * 0.25
     }
     this.position.set(pos.x, height, pos.z)
+    this.physics.street?.sync(this.position, this.yaw, this.speed)
     if (Math.abs(pos.y - height) > 0.0001) b.setTranslation(this.position, true)
-    this.impact = Math.max(this.impact * 0.84, clamp((Math.abs(v - this.speed) - 1.2) / 8, 0, 1))
+    this.impact = Math.max(
+      this.impact * 0.84,
+      clamp((Math.hypot(v - this.speed, side - this.slip) - 1.2) / 8, 0, 1),
+    )
     const [fl, fr, rl, rr] = this.suspension
     const roll = (fl + rl - fr - rr) * 0.13
     const pitch = (rl + rr - fl - fr) * 0.095
     const tilt = this.car.chassis.rotation
-    tilt.z = damp(tilt.z, clamp((old - this.speed) * 0.082 + pitch, -0.034, 0.043), 8, dt)
+    tilt.z = damp(
+      tilt.z,
+      clamp((old - this.speed) * 0.096 + pitch + this.impact * 0.042 * Math.sign(old), -0.034, 0.052),
+      11,
+      dt,
+    )
     tilt.x = damp(tilt.x, clamp(-v * rate * 0.0015 + roll, -0.045, 0.045), 9, dt)
   }
   sample(alpha: number, running: boolean) {

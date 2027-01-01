@@ -8,6 +8,8 @@ import { Driver } from './Driver'
 import { Chase } from './Chase'
 import { controls } from '../config'
 
+const exitSpeed = 1.65
+
 type Mode = 'entering' | 'driving' | 'exiting'
 
 export class Vehicle {
@@ -16,6 +18,7 @@ export class Vehicle {
   readonly driver: Driver
   readonly landing = new T.Vector3()
   side = 1
+  stopping = false
   private elapsed = 0
   private timeLeft = 0
   private notice = document.querySelector<HTMLElement>('#notice')!
@@ -62,6 +65,7 @@ export class Vehicle {
       this.message('Door blocked')
       return false
     }
+    this.physics.street?.reserve(this.landing)
     this.shadow(true)
     this.physics.suspend()
     this.driver.start(this.landing, side, true)
@@ -71,16 +75,30 @@ export class Vehicle {
     this.notice.hidden = true
     return true
   }
+  cancelExit() {
+    if (!this.stopping) return
+    this.stopping = false
+    this.notice.hidden = true
+  }
   exit() {
-    if (Math.hypot(this.drive.speed, this.drive.slip) > 0.65) {
-      this.message('Stop to exit')
+    if (this.stopping) {
+      this.cancelExit()
       return false
     }
+    if (Math.hypot(this.drive.speed, this.drive.slip) > exitSpeed) {
+      this.stopping = true
+      this.message('Stopping to exit')
+      this.timeLeft = Infinity
+      return false
+    }
+    // Test the doors at the final physical pose, including the last fraction of a step.
+    this.drive.sample(1, true)
     const side = this.space(1, false) ? 1 : -1
     if (side < 0 && !this.space(side, false)) {
       this.message('Exit blocked · Move the car')
       return false
     }
+    this.physics.street?.reserve(this.landing)
     this.side = side
     this.audio.motor?.stop()
     this.drive.park()
@@ -104,12 +122,16 @@ export class Vehicle {
     if (mode === 'driving') {
       while (this.elapsed + 1e-9 >= controls.step) {
         this.elapsed -= controls.step
-        this.drive.step(keys)
+        this.drive.step(keys, this.stopping)
+        if (this.stopping && Math.hypot(this.drive.speed, this.drive.slip) <= exitSpeed) {
+          this.cancelExit()
+          if (this.exit()) return 'exiting'
+        }
       }
       this.drive.sample(this.elapsed / controls.step, true)
       this.audio.motor?.update(
         this.drive.speed,
-        keys.has('KeyW') || (this.drive.speed < -0.1 && keys.has('KeyS')),
+        !this.stopping && (keys.has('KeyW') || (this.drive.speed < -0.1 && keys.has('KeyS'))),
         this.drive.slip,
         keys.has('KeyH'),
       )
@@ -119,7 +141,7 @@ export class Vehicle {
       return mode
     }
     const entering = mode === 'entering'
-    const duration = entering ? 1.95 : 1.65
+    const duration = entering ? 1.95 : 1.52
     const progress = Math.min(1, (this.elapsed + 1e-9) / duration)
     const previous = (this.elapsed - dt + 1e-9) / duration
     const latch = entering ? 0.25 : 0.035,
@@ -130,6 +152,7 @@ export class Vehicle {
     this.camera.update(dt, mode, progress, this.landing, this.side)
     if (progress < 1) return mode
     this.elapsed = Math.max(0, this.elapsed - duration)
+    this.physics.street?.reserve()
     if (entering) {
       this.audio.motor?.ignite()
       this.showSpeed()
@@ -148,6 +171,8 @@ export class Vehicle {
     return this.elapsed
   }
   reset() {
+    this.cancelExit()
+    this.physics.street?.reset()
     this.side = 1
     this.elapsed = 0
     this.driver.reset()

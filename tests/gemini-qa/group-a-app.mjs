@@ -170,6 +170,16 @@ export async function runGroupA({ url = DEFAULT_URL, previewUrl = null } = {}) {
 
     await suite.test('A6', 'Cinematic intro can be skipped with both Space and Enter', async () => {
       const skipResults = {}
+      // On a fresh profile Enter selects New Story. Verify the Phase 10
+      // opening first, then check both original fly-in skips on Continue.
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('#newStory:visible', { timeout: 25000 })
+      await page.keyboard.press('Enter')
+      await page.waitForSelector('#film:visible')
+      assert.equal(await page.isHidden('#clock'), true)
+      await page.keyboard.press('Space')
+      await page.waitForSelector('#chapterCard:visible')
+      assert.equal(await page.evaluate(() => window.review.game.clock.remaining), 60)
       for (const skipKey of ['Space', 'Enter']) {
         await page.reload({ waitUntil: 'domcontentloaded' })
         await page.waitForSelector('#enter:visible', { timeout: 25000 })

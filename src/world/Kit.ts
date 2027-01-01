@@ -1,3 +1,4 @@
+import { Parked } from '../life/Parking'
 import * as T from 'three'
 import { Assets } from '../core/Assets'
 import type { Physics } from '../core/Physics'
@@ -41,6 +42,7 @@ export interface Tower {
 }
 
 export class Kit {
+  readonly parking: Parked[] = []
   readonly towers: Tower[] = []
   tracking?: Tower
   private owners = new WeakMap<T.Matrix4, Tower>()
@@ -290,6 +292,10 @@ export class Kit {
     // Body footprint excludes mirrors and projecting trim. Roof height is measured from the GLB.
     const shape = vehicleBodies.sedan
     this.local(x, z, yaw, () => {
+      const center = this.at(0, 0, 0)
+      const previous = this.tracking
+      const model: Tower = { center, parts: [] }
+      this.tracking = model
       this.assets.cars.sedan.traverse((o) => {
         if (o instanceof T.Mesh)
           this.place(
@@ -308,8 +314,9 @@ export class Kit {
           )
       })
       this.shade(0, 0, 6.6, 3.35, 0.013)
-      const center = this.at(0, 0, 0)
-      this.physics.vehicle(center.x, center.z, this.angle, shape)
+      this.tracking = previous
+      const collider = this.physics.vehicle(center.x, center.z, this.angle, shape)
+      this.parking.push(new Parked(model, collider, this.angle))
     })
   }
   seal() {

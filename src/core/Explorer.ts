@@ -101,6 +101,7 @@ export class Explorer {
         }
         if (this.mode === 'entering' || this.mode === 'exiting') return
         if (this.mode === 'driving') {
+          if (e.code === 'KeyW' || e.code === 'KeyS') vehicle.cancelExit()
           if (e.code === 'KeyF') vehicle.drive.lights = !vehicle.drive.lights
           if (e.code === 'KeyE' && vehicle.exit()) {
             this.mode = 'exiting'
@@ -262,6 +263,7 @@ export class Explorer {
       this.distance = this.vehicle.camera.distance
       if (this.mode !== next) {
         this.mode = next
+        if (next === 'exiting') this.clear()
         if (next === 'walk') {
           this.accumulator = this.vehicle.remainder
           this.interactions.finish()

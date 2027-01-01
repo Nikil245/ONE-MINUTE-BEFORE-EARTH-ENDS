@@ -4,6 +4,8 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
+**Phase 11 • Driving and collisions.** Press **E** while driving to brake and exit. Press **E** again or make a fresh accelerator or reverse input to cancel. The driver checks both sides before opening a door. Parked cars can shift on impact and traffic yields to people on foot. [Gameplay comparison and tests](docs/PHASE_11_PROGRESS.md) · [Driving video](docs/recordings/phase-11-driving.mp4)
+
 **Phase 10 • One minute before Earth ends.** Select **New Story** to watch the 45-second opening before the playable prologue. **Watch Introduction** plays it from the title screen and returns there without changing a save. Press **P** to pause or resume, **Space** or **Escape** to skip, and **Tab** for settings. Intro music and narration have their own volume sliders. The minute begins after the prologue card closes.
 
 [Watch the opening with sound](docs/recordings/phase-10-intro.mp4) · [Opening gallery and verification](docs/PHASE_10_PROGRESS.md)
@@ -36,7 +38,7 @@ You have 60 seconds from the moment you take control. Pass the fountain, turn ea
 
 [Watch failure, reversal and victory](docs/recordings/phase-4.mp4) · [Phase 4 gallery, routes and results](docs/PHASE_4_PROGRESS.md)
 
-The red Comet V2 is parked by the north gate. Press **E** beside the driver door, brake to a stop near the destination and exit to use the terminal. Both objectives are also reachable on foot.
+The red Comet V2 is parked by the north gate. Press **E** beside the driver door, then press **E** again near the destination to brake and get out before using the terminal. Both objectives are also reachable on foot.
 
 [Watch the continuous drive](docs/recordings/phase-3b.mp4) · [Gameplay gallery and measurements](docs/PHASE_3B_PROGRESS.md)
 
@@ -66,7 +68,7 @@ Open [localhost on port 5173](http://localhost:5173/) and choose **New Story**, 
 | Shift | Sprint or fly faster |
 | Mouse | Rotate. Click to recapture after Escape, or drag if pointer lock is unavailable. |
 | F2 in development | Toggle flight and return to the player position |
-| E | Use a terminal, enter the Comet or exit below 0.65 m/s. If the driver door is blocked, use the passenger side for the return trip. |
+| E | Use a terminal, enter the Comet, brake to exit or cancel an exit request. If the driver door is blocked, use the passenger side for the return trip. |
 | Q / F at the trajectory screen | Adjust the phase. Use E to check, activate and confirm. |
 | X when prompted in B1 | Select or cancel manual stabilization. The central console asks for a separate confirmation. |
 | Watch again | Replay the current ending. On foot or after an ending, Journal → Watch plays any unlocked ending. Space returns to the Journal. |

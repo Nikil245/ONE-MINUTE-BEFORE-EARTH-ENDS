@@ -218,6 +218,16 @@ try {
       await snapshot(name)
       if (name === 'waterfront-bridge' || name === 'downtown') console.log(name, await run(2100))
     }
+    // The default title action is New Story until a Story save exists.
+    // Check that path, then exercise both fly-in skips through Continue.
+    await page.reload()
+    await page.locator('#newStory').waitFor()
+    await key('Enter')
+    await page.locator('#film').waitFor()
+    assert.ok(await page.locator('#clock').isHidden())
+    await key('Space')
+    await page.locator('#chapterCard').waitFor()
+    assert.equal(await page.evaluate(() => window.review.game.clock.remaining), 60)
     for (const skip of ['Enter', 'Space']) {
       await page.reload()
       await page.locator('#enter').waitFor()

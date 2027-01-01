@@ -17,6 +17,45 @@ const worldGroups = (WORLD << 16) | 0xffff
 const barrierGroups = (PLAYER_BARRIER << 16) | PLAYER | VEHICLE
 
 export class Physics {
+  street?: import('../life/Street').Street
+  private sedan = new RAPIER.Cuboid(2.24, 0.52, 0.92)
+  private walker = new RAPIER.Ball(0.275)
+  // Sweep the solid street layer above kerb height. Vehicles are tested
+  // separately at their current poses, even before the next Rapier step.
+  streetClear(x: number, z: number, toX: number, toZ: number, angle?: number) {
+    const shape = angle === undefined ? this.walker : this.sedan
+    const q = angle === undefined ? identity : { x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }
+    const origin = { x, y: 0.8, z },
+      motion = { x: toX - x, y: 0, z: toZ - z }
+    const solid = (c: RAPIER.Collider) => !(c.collisionGroups() & (VEHICLE << 16))
+    if (
+      this.world.intersectionWithShape(
+        { x: toX, y: 0.8, z: toZ },
+        q,
+        shape,
+        undefined,
+        playerGroups,
+        this.capsule,
+        undefined,
+        solid,
+      )
+    )
+      return false
+    return !this.world.castShape(
+      origin,
+      q,
+      motion,
+      shape,
+      0.001,
+      1,
+      false,
+      undefined,
+      playerGroups,
+      this.capsule,
+      undefined,
+      solid,
+    )
+  }
   static init = RAPIER.init
   readonly world = new RAPIER.World({ x: 0, y: -cfg.gravity, z: 0 })
   private character = this.world.createCharacterController(0.02)
@@ -140,6 +179,7 @@ export class Physics {
   landing(point: T.Vector3, own: RAPIER.Collider, yaw: number, side: number) {
     const { x, z } = point
     if (Math.abs(x) > 148.4 || z > 148.4 || (z < -148.4 && (Math.abs(x) > 8 || z < -304))) return false
+    if (this.street && !this.street.door(point, yaw, side)) return false
     const floor = this.ground(x, z, own)
     if (floor < -0.04 || floor > 0.19) return false
     point.y = floor + 0.021
@@ -215,8 +255,10 @@ export class Physics {
     }
     // A small downward probe retains ground snap without pushing into flat slabs.
     delta.y = this.grounded && this.vertical < 0 ? -0.0002 : this.vertical * cfg.step
+    if (this.feet.y < 1.49 && this.feet.y > -0.5) this.street?.walk(this.feet, delta, true)
     this.character.computeColliderMovement(this.capsule, delta, undefined, playerGroups)
     const move = this.character.computedMovement()
+    if (this.feet.y < 1.49 && this.feet.y > -0.5) this.street?.walk(this.feet, move)
     const wasGrounded = this.grounded
     this.grounded = this.vertical <= 0 && this.character.computedGrounded()
     // Near a roof the rounded capsule can register a side contact as ground.

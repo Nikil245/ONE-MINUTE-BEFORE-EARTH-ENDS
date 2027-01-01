@@ -9,27 +9,36 @@ export class Contact {
   x = 0
   z = 0
   hit = 0
+  yaw = 0
+  stumble = false
   blocked = 0
   passing = 0
-  private history = new Float32Array(1801 * 5)
+  private history = new Float32Array(1801 * 6)
+  reset() {
+    this.history.fill(0)
+    this.read(0)
+    this.stumble = false
+  }
   write(i: number) {
-    const j = 5 * i
+    const j = 6 * i
     this.history[j] = this.x
     this.history[j + 1] = this.z
     this.history[j + 2] = this.hit
     this.history[j + 3] = this.blocked
     this.history[j + 4] = this.passing
+    this.history[j + 5] = this.yaw
   }
   read(tick: number) {
     const i = Math.min(1799, Math.floor(Math.max(0, tick)))
     const a = Math.max(0, tick) - i
     const h = this.history,
-      j = 5 * i
-    this.x = lerp(h[j], h[j + 5], a)
-    this.z = lerp(h[j + 1], h[j + 6], a)
-    this.hit = lerp(h[j + 2], h[j + 7], a)
-    this.blocked = lerp(h[j + 3], h[j + 8], a)
-    this.passing = h[j + (a === 1 ? 9 : 4)]
+      j = 6 * i
+    this.x = lerp(h[j], h[j + 6], a)
+    this.z = lerp(h[j + 1], h[j + 7], a)
+    this.hit = lerp(h[j + 2], h[j + 8], a)
+    this.blocked = lerp(h[j + 3], h[j + 9], a)
+    this.yaw = lerp(h[j + 5], h[j + 11], a)
+    this.passing = h[j + (a === 1 ? 10 : 4)]
   }
   relax(limit: number) {
     const n = Math.hypot(this.x, this.z)
@@ -38,7 +47,8 @@ export class Contact {
       this.x -= (this.x * amount) / n
       this.z -= (this.z * amount) / n
     }
-    this.hit = Math.max(0, this.hit - 1 / 30)
+    this.hit = this.stumble && this.hit < 0.2 ? 1 : Math.max(0, this.hit - 1 / 30)
+    this.stumble = false
   }
   // Resolve a point against an expanded, oriented footprint. Anticipation
   // steers across the direction of travel before the leading edge arrives.
@@ -112,9 +122,15 @@ export class Obstacles {
     this.lastPX = this.feet.x
     this.lastPZ = this.feet.z
   }
-  person(w: Walker & { track: { speed: number } }, c: Contact, cars: Car[], onFoot: boolean) {
+  person(
+    w: Pick<Walker, 'p' | 'yaw'> & { sit?: number; track: { speed: number } },
+    c: Contact,
+    cars: Car[],
+    onFoot: boolean,
+    count = cars.length,
+  ) {
     const { p } = w
-    if (w.sit > 0.5) return
+    if ((w.sit ?? 0) > 0.5) return
     const x = p.x,
       z = p.z
     if (onFoot && Math.abs(p.y - this.feet.y) < 1.15) {
@@ -142,31 +158,21 @@ export class Obstacles {
       }
     }
     const root = this.root.position
-    c.avoid(x - root.x, z - root.z, this.dx, this.dz, 2.66, 1.4, this.speed, 0.38)
-    for (const car of cars) {
+    c.avoid(x - root.x, z - root.z, this.dx, this.dz, 2.78, 1.47, this.speed, 0.46)
+    for (let i = 0; i < count; i++) {
+      const car = cars[i]
       const rx = x - car.x,
         rz = z - car.z
       if (Math.abs(rx) > 11 || Math.abs(rz) > 11) continue
-      c.avoid(rx, rz, car.dx, car.dz, 2.62, 1.39, car.track.speed, 0.26)
+      c.avoid(rx, rz, car.dx, car.dz, 2.68, 1.45, car.track.speed, 0.26)
     }
   }
   // Separating axes of the two cars. A glancing hit moves the sedan
   // sideways. A rear impact pushes it forward and briefly applies brakes.
-  vehicle(car: Car, onFoot: boolean) {
+  vehicle(car: Car) {
     const c = car.contact
     const x = car.x - this.lastX,
       z = car.z - this.lastZ
-    if (onFoot && this.feet.y > -1 && this.feet.y < 1.6) {
-      const rx = this.feet.x - car.x,
-        rz = this.feet.z - car.z
-      const side = rz * car.dx - rx * car.dz
-      if (Math.abs(rx * car.dx + rz * car.dz) < 2.65 && Math.abs(side) < 1.38) {
-        c.hit = c.hit <= 0 ? 0.82 : Math.max(0.08, c.hit)
-        const push = (side >= 0 ? -1 : 1) * (1.41 - Math.abs(side))
-        c.x -= car.dz * push
-        c.z += car.dx * push
-      }
-    }
     if (Math.abs(x) > 6 || Math.abs(z) > 6) return
     let depth = Infinity,
       nx = 0,

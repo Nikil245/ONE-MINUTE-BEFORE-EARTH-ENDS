@@ -268,7 +268,7 @@ export class Aftermath {
       (this.prefs.reduceShake ? 0 : 1) *
       (damage > 0
         ? 0.025 * (1 - s(damage, 0.6, 3.4))
-        : 0.007 * s(time, 50, 60) + (phase === 'playing' ? 0.026 * bump : 0))
+        : 0.007 * s(time, 50, 60) + (phase === 'playing' ? 0.021 * bump : 0))
     const clock = time + damage
     if (shake) {
       c.quaternion.multiply(this.angle.setFromAxisAngle(up, shake * Math.sin(35 * clock)))

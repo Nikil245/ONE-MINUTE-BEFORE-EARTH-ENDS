@@ -1,3 +1,5 @@
+import { Impulse } from './Footprint'
+import type { Street } from './Street'
 import { MathUtils, type Vector3 } from 'three'
 import { fleet, Lane, light, population } from './Lanes'
 import { Contact, Obstacles } from './Contact'
@@ -56,6 +58,7 @@ class DrivePath extends Track {
 }
 export class Car extends Lane {
   readonly track = new DrivePath()
+  readonly motion = new Impulse()
   readonly contact = new Contact()
   readonly origin: number
   readonly cruise: number
@@ -86,6 +89,7 @@ export class Car extends Lane {
 }
 
 export class Simulation {
+  street?: Street
   family?: import('../story/Family').Family
   readonly cars = fleet.map((row, id) => new Car(id, row))
   readonly people = Array.from({ length: 40 }, (_, i) =>
@@ -136,40 +140,92 @@ export class Simulation {
   }
   private place(tick: number, step = false) {
     const t = tick / hz
-    if (step) this.obstacles.sample(tick === 1)
+    if (step) {
+      this.obstacles.sample(tick === 1)
+      this.street?.tick(tick)
+    }
     for (const car of this.cars) {
+      const c = car.contact,
+        m = car.motion
+      const prior = { x: car.x, z: car.z, dx: car.dx, dz: car.dz }
+      const ox = c.x,
+        oz = c.z,
+        angle = c.yaw
       car.track.read(tick)
       car.place(t)
-      const c = car.contact
       if (step) {
-        c.relax(3.4)
+        c.relax(m.strength > 0 ? 0 : 2.6)
+        c.yaw = clamp(c.yaw * (m.strength > 0 ? 1 : 0.9) + m.spin / hz, -0.35, 0.35)
+        c.x += m.vx / hz
+        c.z += m.vz / hz
+        if (m.strength === 1) c.hit = 1
         car.x += c.x
         car.z += c.z
-        const ox = c.x,
-          oz = c.z
-        this.obstacles.vehicle(car, this.onFoot)
-        car.x -= ox
-        car.z -= oz
+        this.obstacles.vehicle(car)
+        car.place(t)
+        car.x += c.x
+        car.z += c.z
+        this.turn(car)
+        if (
+          this.street &&
+          car.id < this.carCount &&
+          (Math.hypot(c.x, c.z) > 4.85 || !this.street.clear(prior, car, car, m))
+        ) {
+          car.track.read(tick - 1)
+          car.track.speed = 0
+          car.track.write(tick)
+          c.x = ox
+          c.z = oz
+          c.yaw = angle
+          m.vx = m.vz = m.spin = 0
+        }
+        m.damp()
         c.write(tick)
+        car.place(t)
       }
       c.read(tick)
       car.x += c.x
       car.z += c.z
+      this.turn(car)
       if (c.hit > 0.25) car.brake = true
     }
     for (const person of this.people) {
+      const prevX = person.p.x,
+        prevZ = person.p.z
       person.track.read(tick)
       person.sample(person.track.distance, t)
       const c = person.contact
       if (step) {
+        const { p } = person
+        const baseX = p.x,
+          baseZ = p.z
         c.relax(1.6)
-        const ox = c.x,
-          oz = c.z
-        person.p.x += ox
-        person.p.z += oz
-        this.obstacles.person(person, c, this.cars, this.onFoot)
-        person.p.x -= ox
-        person.p.z -= oz
+        p.x += c.x
+        p.z += c.z
+        this.obstacles.person(person, c, this.cars, this.onFoot, this.carCount)
+        p.x = baseX
+        p.z = baseZ
+        if (
+          this.street &&
+          person.id < this.count &&
+          person.sit < 0.5 &&
+          !this.street.safePoint(baseX + c.x, baseZ + c.z, prevX, prevZ)
+        ) {
+          // A closing obstacle can cut off the preferred sidestep. Try
+          // the other shoulder before holding the previous position.
+          if (c.hit > 0 && this.street.safePoint(baseX - c.x, baseZ - c.z, prevX, prevZ)) {
+            c.x = -c.x
+            c.z = -c.z
+          } else {
+            // Hold route progress rather than accumulating a large spring behind a wall.
+            person.track.read(tick - 1)
+            person.track.speed = 0
+            person.track.write(tick)
+            person.sample(person.track.distance, t)
+            c.x = prevX - p.x
+            c.z = prevZ - p.z
+          }
+        }
         c.write(tick)
       }
       c.read(tick)
@@ -186,6 +242,25 @@ export class Simulation {
       smoothstep(t, 33.4, 34.1) *
       (1 - smoothstep(t, 36.5, 37.1)) *
       (1 - smoothstep(helper.p.distanceToSquared(companion.p), 4, 16))
+  }
+  avoidVehicle(actor: import('../story/Family').Family['group'][number]) {
+    const { p, contact: c } = actor
+    const x = p.x,
+      z = p.z
+    c.relax(1.6)
+    p.x += c.x
+    p.z += c.z
+    this.obstacles.person(actor, c, this.cars, false, this.carCount)
+    p.x = x + c.x
+    p.z = z + c.z
+  }
+  private turn(car: Car) {
+    const a = car.contact.yaw
+    if (!a) return
+    const x = car.dx,
+      z = car.dz
+    car.dx = x * Math.cos(a) + z * Math.sin(a)
+    car.dz = z * Math.cos(a) - x * Math.sin(a)
   }
   private drive(car: Car, t: number) {
     const { x, z, dx, dz, stop, track } = car
@@ -210,13 +285,13 @@ export class Simulation {
       const ahead = (other.x - x) * dx + (other.z - z) * dz
       if (ahead <= 0 || ahead > 46 || Math.abs((other.x - x) * dz - (other.z - z) * dx) > 9) continue
       if (other.contact.passing || other.track.clearance < -0.75) {
-        const buffer = other.contact.passing === 2 ? 23 : 10
+        const buffer = other.contact.passing >= 2 ? 23 : 10
         target = Math.min(target, limit(ahead - buffer))
         giveRoom = 0.82
       }
       if (ahead < 24 + other.track.speed ** 2 / 11) waiting = true
     }
-    const yieldTo = (ox: number, oz: number, margin: number, width: number, kind: 1 | 2) => {
+    const yieldTo = (ox: number, oz: number, margin: number, width: number, kind: number) => {
       const rx = ox - x,
         rz = oz - z
       if (Math.abs(rx) > 27 || Math.abs(rz) > 27) {
@@ -238,8 +313,20 @@ export class Simulation {
         target = Math.min(target, limit(ahead - margin))
       }
     }
+    if (this.street) target = Math.min(target, limit(this.street.crossingGap(car)))
     if (this.family?.active) target = Math.min(target, limit(this.family.yieldDistance(car) - 4.8))
     if (this.onFoot && this.feet.y > -1) yieldTo(this.feet.x, this.feet.z, 3.6, 1.76, 1)
+    // A shunted kerbside car can now occupy the lane. Reserve the
+    // opposing lane just as for a stopped Comet, then return to centre.
+    if (this.street) {
+      for (const [i, p] of this.street.parking.entries()) {
+        if (!p.displaced) continue
+        const b = p.body,
+          cosine = Math.abs(dx * b.dx + dz * b.dz),
+          sine = Math.abs(dx * b.dz - dz * b.dx)
+        yieldTo(b.x, b.z, 2.9 + 2.24 * cosine + 0.92 * sine, 1.16 + 0.92 * cosine + 2.24 * sine, 3 + i)
+      }
+    }
     const root = this.comet.root
     const a = root.rotation.y
     const dot = Math.abs(dx * Math.cos(a) - dz * Math.sin(a))
@@ -251,7 +338,19 @@ export class Simulation {
     const lateral = rz * dx - rx * dz - track.clearance
     const separation = Math.abs(rx * dx + rz * dz)
     const space = smoothstep(lateral, 0.2, 1.1) * (1 - smoothstep(lateral, 2, 2.55))
-    const shift = 0.65 * space * (1 - smoothstep(separation, 6, 24)) * (1 - smoothstep(across, 0.08, 0.6))
+    let shift =
+      Math.min(1.36, Math.max(0.65, 2.8 - lateral)) *
+      space *
+      (1 - smoothstep(separation, 10, 29)) *
+      (1 - smoothstep(across, 0.22, 0.85))
+    // On a bend the tangent can point straight at the approaching car
+    // although its projected lane is to our left. Make room on the inside
+    // before the noses meet, including when stopped at a crossing.
+    if (car.bend && !this.onFoot && separation < 15 && dot > 0.76) {
+      const flank = (rx * Math.sin(a) + rz * Math.cos(a)) * Math.sign(dx * Math.cos(a) - dz * Math.sin(a))
+      if (flank > -0.35 && flank < 3.8)
+        shift = Math.max(shift, clamp(track.clearance + 3.02 - flank, 0, 1.62))
+    }
     yieldTo(root.position.x, root.position.z, 2.9 + 2.35 * dot + across, 1.21 + dot + 2.35 * across, 2)
     for (const other of this.cars) {
       if (other === car || car.road !== other.road || car.direction !== other.direction) continue
@@ -271,7 +370,11 @@ export class Simulation {
     if (blocked && !waiting && !c.passing && c.blocked > 1.8 && !car.bend && !car.parked && stop > -1)
       c.passing = blocked
     const rate =
-      (giveRoom || c.passing || track.clearance < 0 ? 1.62 : Math.min(1.15, track.speed * 0.17)) / hz
+      (giveRoom || c.passing || track.clearance < 0
+        ? 1.62
+        : shift
+          ? 1.65
+          : Math.min(1.15, track.speed * 0.17)) / hz
     track.clearance += clamp((passingShift || Math.max(giveRoom, shift)) - track.clearance, -rate, rate)
     c.blocked = blocked && track.speed < 1 && !car.parked ? c.blocked + 1 / hz : 0
     if (c.hit > 0.18) {
@@ -289,7 +392,7 @@ export class Simulation {
     }
     for (const w of this.people) {
       const { track, p } = w
-      let target = w.target(t)
+      let target = this.street?.approaching(p) ? 0 : w.target(t)
       if (w.guide > 0) target *= 1 - w.guide * 0.14
       let hold = w.waiting
       if (target > 0) {
@@ -345,6 +448,7 @@ export class Simulation {
       this.last = 0
       this.loop = clock.number
     }
+    if (clock.phase === 'rewinding') this.street?.rewind(tick)
     this.time = time
     if (this.last < Math.ceil(tick)) {
       this.place(this.last)
@@ -372,8 +476,12 @@ export class Simulation {
         const d2 = dx * dx + dz * dz
         if (d2 >= 0.49 || d2 < 1e-6) continue
         const offset = 0.7 / Math.sqrt(d2) - 1
-        w.p.x += dx * offset
-        w.p.z += dz * offset
+        const x = w.p.x + dx * offset,
+          z = w.p.z + dz * offset
+        if (!this.street || this.street.safePoint(x, z, w.p.x, w.p.z)) {
+          w.p.x = x
+          w.p.z = z
+        }
       }
     }
   }

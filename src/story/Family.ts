@@ -1,3 +1,4 @@
+import { Contact } from '../life/Contact'
 import { MathUtils, Object3D, Vector3 } from 'three'
 import type { Explorer } from '../core/Explorer'
 import type { Simulation, Car } from '../life/Simulation'
@@ -13,6 +14,8 @@ const { smoothstep, clamp } = MathUtils
 export class Family {
   readonly group = [0.94, 1.03, 0.65].map((height, i) => ({
     id: 40 + i,
+    contact: new Contact(),
+    prior: new Vector3(),
     height,
     width: [0.92, 1.07, 0.73][i],
     p: new Vector3(),
@@ -24,7 +27,7 @@ export class Family {
   private called = false
   private distance = 0
   private speed = 0
-  private previous = 0
+  private lastContact = 0
   private history = new Float32Array(3602)
   private sample = 0
   get time() {
@@ -72,7 +75,8 @@ export class Family {
   reset() {
     if (this.game.pin?.name === guide) this.game.track(start, lane, 38)
     this.active = this.called = this.asked = false
-    this.previous = this.game.clock.elapsed
+    this.lastContact = 0
+    for (const actor of this.group) actor.contact.reset()
     this.speed = this.sample = this.distance = 0
     this.history.fill(0)
     this.place()
@@ -118,8 +122,7 @@ export class Family {
   update() {
     const l = this.game.clock
     if (l.phase === 'playing') {
-      const dt = l.elapsed - this.previous
-      this.previous = l.elapsed
+      const tick = Math.floor((l.exploring ? l.elapsed % 18 : l.elapsed) * 30 + 1e-7)
       if (
         !this.active &&
         !this.asked &&
@@ -131,21 +134,50 @@ export class Family {
         this.asked = true
         this.game.story.respond('family')
       }
-      if (this.active && dt > 0) {
-        this.follow(dt)
-        const tick = Math.floor(l.elapsed * 30)
-        while (this.sample <= tick) {
-          this.history[2 * this.sample] = this.distance
-          this.history[2 * this.sample + 1] = this.speed
-          this.sample++
+      if (l.exploring && tick < this.lastContact) this.lastContact = 0
+      while (this.lastContact < tick) {
+        const i = ++this.lastContact
+        const previous = this.distance
+        for (const actor of this.group) actor.prior.copy(actor.p)
+        if (this.active) this.follow(1 / 30)
+        this.place()
+        let held = false
+        for (const actor of this.group) {
+          this.life.avoidVehicle(actor)
+          const { p, prior } = actor
+          if (this.life.street && !this.life.street.safePoint(p.x, p.z, prior.x, prior.z)) held = true
         }
+        // All three share the same corridor. If one member is pinned,
+        // wait as a group instead of dragging them through the blocker.
+        if (held) {
+          this.speed = 0
+          this.distance = previous
+          this.place()
+          for (const actor of this.group) {
+            actor.contact.x = actor.prior.x - actor.p.x
+            actor.contact.z = actor.prior.z - actor.p.z
+            actor.p.copy(actor.prior)
+          }
+        }
+        for (const actor of this.group) actor.contact.write(i)
+        this.history[2 * i] = this.distance
+        this.history[2 * i + 1] = this.speed
+        this.sample = i + 1
       }
-    } else if (l.phase === 'rewinding' && this.active) {
+      return
+    } else if (l.phase === 'rewinding') {
       const tick = Math.min(this.sample - 1, Math.floor(l.approach * 30))
+      for (const actor of this.group) actor.contact.read(tick)
       this.distance = this.history[2 * tick] || 0
       this.speed = this.history[2 * tick + 1] || 0
     }
     this.place()
+    if (l.phase === 'rewinding' || l.phase === 'impact') {
+      for (const actor of this.group) {
+        actor.p.x += actor.contact.x
+        actor.p.z += actor.contact.z
+      }
+    }
   }
   private place() {
     const d = this.distance
@@ -159,8 +191,12 @@ export class Family {
         back = i === 0 ? 0.29 : 0
       const z = 38 - Math.min(north, d) - diagonal * forward + back * forward + side * turn
       const kerb = Math.abs(MathUtils.euclideanModulo(z, 52) - 26)
+      // The avenue's tree wells sit 8–9 metres either side of the block
+      // centre. Bend inland as a group so the child clears each trunk.
+      const tree = Math.abs(Math.abs(MathUtils.euclideanModulo(z + 26, 52) - 26) - 8.5)
+      const inland = 1.1 * (1 - smoothstep(tree, 1.4, 2.5))
       actor.p.set(
-        lane + diagonal * turn + side * forward - back * turn,
+        lane - inland + diagonal * turn + side * forward - back * turn,
         0.018 + 0.15 * smoothstep(kerb, 5.9, 6.3),
         z,
       )

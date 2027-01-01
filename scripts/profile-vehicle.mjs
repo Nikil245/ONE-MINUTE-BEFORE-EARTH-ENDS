@@ -66,11 +66,14 @@ try {
     const intervals = [],
       steps = [],
       draws = []
+    // Turn five ticks earlier to clear the crossing and the oncoming sedan.
+    // Preserve the 81-tick steering input, route distance and sample length.
+    let peakImpact = 0
     const changes = new Map([
       [0, ['KeyW']],
-      [79, ['KeyW', 'KeyD']],
+      [74, ['KeyW', 'KeyD']],
       [104, ['KeyD']],
-      [160, []],
+      [155, []],
       [195, ['KeyW']],
       [355, ['KeyS']],
     ])
@@ -85,6 +88,7 @@ try {
       const now = await next()
       if (changes.has(i)) c.keys = new Set(changes.get(i))
       render(1 / 60)
+      peakImpact = Math.max(peakImpact, v.drive.impact)
       intervals.push(now - prev)
       draws.push(r.gl.info.render.calls)
       prev = now
@@ -94,6 +98,7 @@ try {
       preset: r.preset,
       paired,
       stepMs: mean(steps),
+      peakImpact,
       fps: 1000 / mean(intervals),
       frameMs: mean(intervals),
       p95: pct(intervals, 0.95),
@@ -104,6 +109,7 @@ try {
   })
   console.log(report)
   assert.ok(report.end[2] < -100)
+  assert.equal(report.peakImpact, 0)
 } finally {
   await browser.close()
 }

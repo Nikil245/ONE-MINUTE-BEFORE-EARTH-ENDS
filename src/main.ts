@@ -1,4 +1,5 @@
 import { Opening } from './opening/Opening'
+import { Street } from './life/Street'
 import { Simulation } from './life/Simulation'
 import { Crowd } from './life/Crowd'
 import { Traffic } from './life/Traffic'
@@ -218,6 +219,9 @@ async function main() {
 
   const map = new Minimap(k, events.signal)
   const life = new Simulation(physics.feet, comet)
+  physics.street = life.street = new Street(life, physics, comet, k.parking, () => {
+    renderer.gl.shadowMap.needsUpdate = true
+  })
   const traffic = new Traffic(k)
   const crowd = new Crowd(renderer.scene, assets.protagonist)
   const camera = renderer.camera
