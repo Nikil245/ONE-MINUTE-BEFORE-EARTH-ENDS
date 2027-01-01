@@ -32,18 +32,17 @@ export class Story {
     life: Simulation,
   ) {
     this.head = hero.root.getObjectByName('Head')!
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-      if (Array.isArray(saved)) for (const id of saved) if (bank.has(id)) this.memories.add(id)
-    } catch {
-      /* session only */
-    }
+    this.load()
     const witness = life.people[0]
     control.interactions.register('milo', {
       anchor: new Object3D().translateX(3.95).translateZ(6.18).translateY(1.25),
       label: () => (this.memories.has('milo') ? 'Ask Milo again' : 'Talk to the man on the bench'),
       radius: 2.85,
-      available: () => game.clock.state === 'playing' && witness.sit > 0.8 && this.line?.key !== 'milo',
+      available: () =>
+        game.clock.allows('milo') &&
+        game.clock.state === 'playing' &&
+        witness.sit > 0.8 &&
+        this.line?.key !== 'milo',
       activate: () => {
         this.say('milo', 'question', 'reply')
         const has = game.clock.clues.has('vale-id')
@@ -57,6 +56,18 @@ export class Story {
         return false
       },
     })
+  }
+  private get storage() {
+    return this.game.clock.storyMode ? 't60.story.memories.v1' : key
+  }
+  load() {
+    this.memories.clear()
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(this.storage) ?? '[]')
+      if (Array.isArray(saved)) for (const id of saved) if (bank.has(id)) this.memories.add(id)
+    } catch {
+      /* session only */
+    }
   }
   suspend() {
     const { phase, previous, queue, age } = this
@@ -77,7 +88,7 @@ export class Story {
     this.memories.clear()
     this.queue = []
     try {
-      localStorage.removeItem(key)
+      localStorage.removeItem(this.storage)
     } catch {
       /* session only */
     }
@@ -100,7 +111,7 @@ export class Story {
     if (!this.line || this.memories.has(this.line.key)) return
     this.memories.add(this.line.key)
     try {
-      localStorage.setItem(key, JSON.stringify([...this.memories]))
+      localStorage.setItem(this.storage, JSON.stringify([...this.memories]))
     } catch {
       /* session only */
     }
@@ -137,7 +148,14 @@ export class Story {
     }
     if (l.ending === 'second' && t >= 6.12 && this.previous < 6.12) this.say('clear', 'home')
     if (l.finished) this.queue = []
-    if (l.phase === 'playing' && t >= 13.6 && t < 16 && !this.line && !this.control.physics.sublevel)
+    if (
+      !l.exploring &&
+      l.phase === 'playing' &&
+      t >= 13.6 &&
+      t < 16 &&
+      !this.line &&
+      !this.control.physics.sublevel
+    )
       this.once('sight')
     this.previous = t
   }

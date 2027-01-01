@@ -1,3 +1,4 @@
+import { chapters } from './Campaign'
 import { Deflection } from '../story/Deflection'
 import { Family } from '../story/Family'
 import { Story } from '../story/Story'
@@ -7,11 +8,11 @@ import { endings, clues, type Ending } from './Endings'
 import * as T from 'three'
 import type { Explorer } from '../core/Explorer'
 import type { Renderer } from '../core/Renderer'
-import { Timeline, type Phase } from './Timeline'
+import { Timeline, lengths, type Phase } from './Timeline'
 
 const get = (id: string) => document.getElementById(id)!
 const pad = (n: number) => String(n).padStart(2, '0')
-function text(el: Element, value: string) {
+function text(el: Node, value: string) {
   if (el.textContent !== value) el.textContent = value
 }
 
@@ -22,17 +23,19 @@ export class Loop {
   readonly family: Family
   readonly story: Story
   track(name: string, x: number, z: number) {
+    if (this.pin?.name === name && this.pin.position.x === x && this.pin.position.z === z) return
     this.pin = { name, position: new T.Vector3(x, 1.4, z) }
   }
   pin?: { name: string; position: T.Vector3 }
   private point = new T.Vector3()
   private until = 0
   private started = false
+  private introduced = -1
   private summary = ''
   private play = (dt: number) => {
     // Preserve the entire active interval even on slow frames.
     while (dt > 1e-10) {
-      this.control.skyLift = T.MathUtils.smoothstep(this.clock.elapsed, 10, 16)
+      this.control.skyLift = this.clock.exploring ? 0 : T.MathUtils.smoothstep(this.clock.elapsed, 10, 16)
       this.control.update(Math.min(dt, 0.1), 0)
       dt -= 0.1
     }
@@ -53,7 +56,11 @@ export class Loop {
       control.interactions.register(i ? 'defense' : 'meridian', {
         anchor,
         radius: 2.9,
-        available: () => l.state === 'playing' && (i === 1 || !l.authorized),
+        available: () =>
+          l.allows(i ? 'defense' : 'meridian') &&
+          (l.chapter !== 7 || l.final) &&
+          l.state === 'playing' &&
+          (i === 1 || !l.authorized),
         label: () =>
           i ? (l.authorized ? 'Launch interceptor' : 'Access defense terminal') : 'Read tracking data',
         activate: () => {
@@ -85,6 +92,7 @@ export class Loop {
       control.capture()
     }
   }
+  titlePlayback = (_active: boolean) => {}
   private resume?: () => void
   get watching() {
     return !!this.resume
@@ -92,23 +100,29 @@ export class Loop {
   get canWatch() {
     return (
       !this.watching &&
-      (this.clock.finished || (this.clock.phase === 'playing' && this.control.mode === 'walk'))
+      !this.clock.briefing &&
+      (this.control.mode === 'title' ||
+        this.clock.finished ||
+        (this.clock.phase === 'playing' && this.control.mode === 'walk'))
     )
   }
   // Screen a discovered ending without making a new attempt. The real
   // countdown, mission state and dialogue resume at the same instant.
-  watch(id: Ending) {
+  watch(id: Ending | 'impact') {
     const l = this.clock
-    if (!this.canWatch || !l.endings.has(id)) return
-    const { phase, elapsed, launchTime, ending } = l
+    if (!this.canWatch || (id === 'impact' ? l.chapter < 1 : !l.endings.has(id))) return
+    const { phase, elapsed, launchTime, ending, final } = l
+    const title = this.control.mode === 'title'
+    if (title) this.titlePlayback(true)
     const restoreStory = this.story.suspend()
     const camera = this.renderer.camera,
       fov = camera.fov
     this.resume = () => {
-      Object.assign(l, { phase, elapsed, launchTime, ending })
+      Object.assign(l, { phase, elapsed, launchTime, ending, final })
       restoreStory()
       this.resume = undefined
-      this.control.cinematic = phase !== 'playing'
+      this.control.cinematic = !title && phase !== 'playing'
+      if (title) this.titlePlayback(false)
       camera.fov = fov
       camera.updateProjectionMatrix()
       if (phase === 'playing') this.control.update(0, 0)
@@ -117,9 +131,10 @@ export class Loop {
     this.control.cinematic = true
     this.control.interactions.hide()
     get('hint').hidden = true
-    l.launchTime = phase === 'playing' ? elapsed : launchTime
-    l.phase = 'victory'
-    l.ending = id
+    l.launchTime = title || l.exploring ? 36 : phase === 'playing' ? elapsed : launchTime
+    l.final = false
+    l.phase = id === 'impact' ? 'impact' : 'victory'
+    l.ending = id === 'impact' ? undefined : id
     l.elapsed = 0
   }
   get objective() {
@@ -151,10 +166,37 @@ export class Loop {
       if (this.started) c.reset()
       this.started = true
       if (phase === 'respawning') get('hint').hidden = true
+      const l = this.clock,
+        ch = chapters[l.chapter]
+      if (phase === 'playing' && ch && l.chapter !== this.introduced) {
+        this.introduced = l.chapter
+        l.briefing = c.cinematic = true
+        this.story.update()
+        this.story.say('ch' + l.chapter)
+        const card = get('chapterCard')
+        card.hidden = false
+        text(card.children[0], l.chapter ? 'CHAPTER 0' + l.chapter : 'PROLOGUE')
+        text(card.children[1], ch.title)
+        text(card.children[2], ch.mission)
+      }
     }
+  }
+  private dismissBriefing() {
+    get('chapterCard').hidden = true
+    this.clock.briefing = this.control.cinematic = false
+    this.story.say()
+    this.control.capture()
   }
   key(e: KeyboardEvent) {
     if (this.clock.paused || e.repeat) return
+    if (this.clock.briefing) {
+      if (e.code === 'Space') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        this.dismissBriefing()
+      }
+      return
+    }
     if (this.resume) {
       if (e.code === 'Space') this.resume()
       return
@@ -175,9 +217,23 @@ export class Loop {
   }
   update(dt: number, time: number) {
     if (this.clock.paused) return
+    if (this.clock.briefing) {
+      this.story.age += dt
+      if (this.story.age >= (this.story.line?.duration ?? 0) + 0.1) this.dismissBriefing()
+      return
+    }
     if (this.resume) {
-      this.clock.advance(dt, this.play)
-      if (this.clock.finished) this.resume()
+      const l = this.clock
+      // Stop the impact screening before respawn can write a new loop.
+      if (l.phase === 'impact' || l.phase === 'rewinding') {
+        const left = (l.phase === 'impact' ? lengths.impact : 0) + lengths.rewinding - l.elapsed
+        if (dt + 1e-8 >= left) {
+          this.resume()
+          return
+        }
+      }
+      l.advance(dt, this.play)
+      if (l.finished) this.resume()
       return
     }
     if (this.clock.phase === 'intro') {
@@ -190,7 +246,7 @@ export class Loop {
       t = l.elapsed,
       phase = l.phase
     this.targets[0].authorize(l.authorized)
-    const version = l.clues.size + '/' + l.endings.size
+    const version = l.chapter + '/' + l.clues.size + '/' + l.endings.size
     if (this.summary !== version) {
       this.summary = version
       const completion = l.endings.size + ' / ' + Object.keys(endings).length
@@ -203,10 +259,10 @@ export class Loop {
     if (phase === 'intro') return
     const live = phase === 'playing'
     const memo = get('memory')
-    memo.hidden = !live
+    memo.hidden = !live || l.briefing || l.exploring
 
     const clock = get('clock')
-    clock.hidden = l.failed || (!live && phase !== 'impact')
+    clock.hidden = l.briefing || l.exploring || l.failed || (!live && phase !== 'impact')
     get('final').hidden = !live || !l.final
     const sec = Math.ceil(l.remaining - 1e-9)
     text(clock.querySelector('strong')!, sec === 60 ? '01:00' : '00:' + pad(Math.max(0, sec)))
@@ -239,13 +295,21 @@ export class Loop {
           ? 'That’s my face. My signature.'
           : t < 8
             ? 'We built it together. I set it to repeat the last minute.'
-            : 'I kept the shutdown key. One last try.',
+            : l.storyMode
+              ? 'The warning starts the loop. Only my key can stop it.'
+              : 'I kept the shutdown key. One last try.',
       )
     }
     if (l.ending === 'break-loop' && t >= 6.45) {
       caption.hidden = l.finished
       text(caption.firstElementChild!, t < 10 ? 'PROJECT CHRONOS   /   OFFLINE' : 'T + 00:01')
       text(caption.lastElementChild!, t < 10 ? 'Anchor signal lost' : 'The sun keeps moving.')
+    }
+    if (l.finale && t >= 10) {
+      caption.hidden = t >= 15
+      const offset = Math.floor(t - 11)
+      text(caption.firstElementChild!, 'T ' + (offset < 0 ? '−' : '+') + ' 00:' + pad(Math.abs(offset)))
+      text(caption.lastElementChild!, offset < 1 ? '' : 'The sun keeps moving.')
     }
     if (l.ending === 'sacrifice') {
       caption.hidden = l.finished || t < 7.8 || (t >= 11.8 && t < 14.6)
@@ -267,17 +331,27 @@ export class Loop {
       text(caption.firstElementChild!, t < 3 ? 'CONTINUITY VAULT   /   −18 M' : 'EMERGENCY BAND   /   01')
       text(caption.lastElementChild!, t < 3 ? 'Seal confirmed' : 'Is anyone still out there?')
     }
-    get('shorten').hidden = !(rewind && l.number > 1)
+    get('shorten').hidden = !this.watching && !(rewind && l.number > 1)
+    text(get('shorten').lastChild!, this.watching ? ' Return to Journal' : ' Skip rewind')
     get('watch').hidden = !l.finished || !l.ending
     get('ending').hidden = !l.finished
     if (l.finished) {
-      get('continue').hidden = l.ending !== 'humanity'
+      get('continue').hidden = l.storyMode || l.ending !== 'humanity'
       text(
         get('replay'),
-        l.failed ? 'Try again ↵' : l.ending === 'humanity' ? 'Restart mission ↵' : 'Play again ↵',
+        l.failed
+          ? 'Try again ↵'
+          : l.chapter === 8
+            ? 'Free Exploration ↵'
+            : l.storyMode
+              ? 'Next chapter ↵'
+              : l.ending === 'humanity'
+                ? 'Restart mission ↵'
+                : 'Play again ↵',
       )
     }
-    if (l.finished) text(get('ending').querySelector('small')!, l.failed ? 'NO REWIND' : 'ENDING UNLOCKED')
+    if (l.finished && !l.finale)
+      text(get('ending').querySelector('small')!, l.failed ? 'NO REWIND' : 'ENDING UNLOCKED')
     if (l.failed) {
       text(get('ending').querySelector('h2')!, 'Timeline lost')
       text(
@@ -285,7 +359,7 @@ export class Loop {
         'The anchor went dark before you could launch. Try again with your memories intact.',
       )
     }
-    if (l.finished && l.ending) {
+    if (l.finished && l.ending && !l.finale) {
       const ending = endings[l.ending]
       text(get('ending').querySelector('h2')!, ending.name)
       text(
@@ -293,26 +367,44 @@ export class Loop {
         ending.message || 'Earth survived in ' + l.number + (l.number === 1 ? ' loop' : ' loops') + '.',
       )
     }
+    const credits = l.finale && l.finished
+    get('credits').hidden = !credits
+    if (credits) {
+      text(get('ending').querySelector('small')!, 'T−60')
+      text(get('ending').querySelector('h2')!, 'Tomorrow Begins.')
+      text(
+        get('ending').querySelector('p')!,
+        l.total + ' loops   ·   7 chapters + prologue   ·   ' + l.endings.size + ' endings discovered',
+      )
+    }
     get('flash').style.opacity = String(flash)
     get('discovery').hidden = !live || t >= this.until
     const obj = get('objective'),
       marker = get('waypoint'),
       bearing = get('bearing')
-    obj.hidden = marker.hidden = !live
+    obj.hidden = marker.hidden = !live || l.briefing || l.exploring
     bearing.hidden = true
     const comet = get('cometMarker')
     comet.hidden = true
-    if (!live) return
+    if (!live || l.briefing || l.exploring) return
+    if (l.chapter === 0) {
+      marker.hidden = true
+      text(obj.firstElementChild!, 'PROLOGUE')
+      text(obj.lastElementChild!, 'Look up • Hold L')
+      return
+    }
     if (this.control.physics.sublevel) {
       marker.hidden = true
       text(obj.firstElementChild!, 'MERIDIAN   /   B1')
       text(
         obj.lastElementChild!,
-        this.deflection.manual
-          ? 'Center • Stay behind   /   X to cancel'
-          : l.canShutdown
-            ? 'Center • Shutdown   /   Left • Trajectory'
-            : 'Center • Log   /   Left • Trajectory',
+        l.storyMode && this.pin
+          ? this.pin.name
+          : this.deflection.manual
+            ? 'Center • Stay behind   /   X to cancel'
+            : l.canShutdown
+              ? 'Center • Shutdown   /   Left • Trajectory'
+              : 'Center • Log   /   Left • Trajectory',
       )
       return
     }
@@ -341,6 +433,7 @@ export class Loop {
       text(obj.firstElementChild!, 'JOURNAL   /   LEAD')
       text(obj.lastElementChild!, pin.name)
     }
+    if (l.storyMode) text(obj.firstElementChild!, '0' + l.chapter + '   /   ' + chapters[l.chapter]?.title)
     this.point.copy(target)
     this.point.y += 1.25
     this.point.applyMatrix4(camera.matrixWorldInverse)

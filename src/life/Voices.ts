@@ -71,7 +71,7 @@ export class Voices {
   update(sim: Simulation, clock: Timeline, camera: Camera, prefs: Preferences, at = this.ctx.currentTime) {
     const t = sim.time,
       ear = camera.position
-    if (clock.state !== 'playing' || ear.y < -4) {
+    if (clock.state !== 'playing' || ear.y < -4 || (clock.exploring && clock.elapsed >= 15)) {
       if (this.cue) this.stop(at)
       return
     }

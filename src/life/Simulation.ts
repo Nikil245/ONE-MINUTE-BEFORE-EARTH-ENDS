@@ -100,6 +100,19 @@ export class Simulation {
   impact = 0
   private last = 0
   private loop = 0
+  private cycle = 0
+  // No rewind in exploration. Keep route distances, gaits and contact impulses
+  // across signal cycles while reusing one 18-second window of the history.
+  private nextCycle() {
+    this.place(this.last)
+    while (this.last < 18 * hz) this.step(++this.last)
+    for (const actor of [...this.people, ...this.cars]) {
+      actor.track.write(0)
+      actor.contact.write(0)
+    }
+    this.last = 0
+    this.cycle++
+  }
   constructor(
     private feet: Vector3,
     private comet: Comet,
@@ -315,8 +328,16 @@ export class Simulation {
   }
   advance(clock: Timeline, preset: Preset, intro: number) {
     ;[this.count, this.carCount] = population[preset]
-    const time =
-      clock.phase === 'intro' ? intro - 8 : clock.phase === 'victory' ? clock.launchTime : clock.approach
+    if (clock.exploring) while (this.cycle < Math.floor(clock.elapsed / 18)) this.nextCycle()
+    const time = clock.exploring
+      ? clock.elapsed % 18
+      : clock.finale && clock.elapsed >= 10
+        ? clock.elapsed - 10
+        : clock.phase === 'intro'
+          ? intro - 8
+          : clock.phase === 'victory'
+            ? clock.launchTime
+            : clock.approach
     const tick = Math.min(60 * hz, time * hz)
     if (clock.number !== this.loop || (time < this.time && clock.phase !== 'rewinding') || time === 0) {
       this.last = 0

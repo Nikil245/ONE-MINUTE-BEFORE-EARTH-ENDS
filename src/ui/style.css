@@ -1004,3 +1004,144 @@ dialog:has(#journal:not([hidden])) {
 #journal .screening:hover {
   background: #ffd18c38;
 }
+
+.action:has(#modes:not([hidden])) {
+  height: auto;
+  width: min(440px, 48vw);
+}
+#modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#modes button,
+#switchBook {
+  clip-path: none;
+  background: #111820c9;
+  color: #fff;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: clamp(10px, 1.06vw, 15px);
+  font-weight: 800;
+  justify-content: center;
+  padding: 0 0.5em;
+  height: clamp(36px, 6vh, 65px);
+  border: 1px solid #ffffff38;
+}
+#modes button:disabled {
+  color: #ffffff80;
+  cursor: default;
+}
+#modes .primary,
+#modes button:enabled:hover,
+#switchBook:hover {
+  background: var(--gold);
+  color: #181713;
+}
+#modes svg {
+  display: none;
+}
+#switchBook {
+  margin-top: 1em;
+  font-size: 11px;
+  height: 32px;
+}
+#timeline > div {
+  display: grid;
+  grid-template-columns: 6em 1fr auto;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.6em 1em;
+  border-left: 2px solid #ffffff36;
+  background: #ffffff06;
+  margin-bottom: 2px;
+  font-size: 14px;
+}
+#timeline b,
+#timeline span {
+  color: var(--gold);
+  letter-spacing: 0.1em;
+  font-size: 10px;
+}
+#timeline .current {
+  border-color: var(--gold);
+  background: #ffc15d1a;
+}
+#timeline .locked {
+  opacity: 0.55;
+}
+#timeline p,
+#timeline small {
+  grid-column: 2/-1;
+  font-size: 13px;
+  margin: 0;
+}
+
+#chapterCard {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #050b12ed, transparent 72%);
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  text-align: left;
+  padding: 7vw;
+  animation: chapter-in 0.45s ease-out;
+}
+#chapterCard small,
+#chapterCard b {
+  color: var(--gold);
+  letter-spacing: 0.23em;
+  font-size: clamp(11px, 1vw, 16px);
+}
+#chapterCard h2 {
+  font-size: clamp(30px, 4.4vw, 88px);
+  margin: 0.15em 0;
+}
+#chapterCard p {
+  max-width: 35ch;
+  line-height: 1.55;
+  font-size: clamp(14px, 1.28vw, 25px);
+}
+#chapterCard b {
+  margin-top: 2em;
+  text-transform: uppercase;
+}
+@keyframes chapter-in {
+  from {
+    opacity: 0;
+  }
+}
+body:has(#chapterCard:not([hidden])) #hint {
+  display: none;
+}
+#ending:has(#credits:not([hidden])) {
+  background: linear-gradient(#060c1480, #080e18eb);
+  animation: chapter-in 1.2s ease-out;
+}
+#ending:has(#credits:not([hidden])) small {
+  font-size: 2em;
+}
+#credits {
+  margin: 2em auto 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #ffe3b7;
+}
+#timeline .screening {
+  grid-area: 1/3;
+  white-space: nowrap;
+}
+#timeline .complete:has(button) span {
+  display: none;
+}
+@media (max-width: 740px) {
+  .action:has(#modes:not([hidden])) {
+    width: min(82vw, 400px);
+  }
+  footer button + button:before {
+    margin-right: 0.4em;
+  }
+}

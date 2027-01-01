@@ -49,7 +49,8 @@ export class Family {
       anchor: new Object3D().translateX(lane).translateZ(38).translateY(1.4),
       radius: 3.25,
       label: () => 'Escort the family',
-      available: () => !this.active && !game.clock.final && game.clock.state === 'playing',
+      available: () =>
+        game.clock.allows('family') && !this.active && !game.clock.final && game.clock.state === 'playing',
       activate: () => {
         this.active = true
         this.sample = Math.floor(game.clock.elapsed * 30)
@@ -122,6 +123,7 @@ export class Family {
       if (
         !this.active &&
         !this.asked &&
+        l.allows('family') &&
         !l.final &&
         this.control.mode === 'walk' &&
         this.group[2].p.distanceTo(this.control.physics.feet) < 11
@@ -165,7 +167,10 @@ export class Family {
       actor.yaw = Math.PI - angle + side * 0.61 * (1 - smoothstep(d, 0, 1.5))
       actor.track.speed = this.speed
       actor.track.stride = d / (actor.height * 2.565)
-      if (this.game.clock.ending === 'sacrifice' && this.game.clock.elapsed >= 11.8) {
+      if (
+        (this.game.clock.finale && this.game.clock.elapsed >= 15) ||
+        (this.game.clock.ending === 'sacrifice' && this.game.clock.elapsed >= 11.8)
+      ) {
         actor.p.set(73 + side, 0.17, -139 - back)
         actor.yaw = Math.PI - 0.38
         actor.track.speed = 0

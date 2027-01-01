@@ -89,7 +89,7 @@ export class Minimap {
   }
   draw(game: Loop, control: Explorer, hero: Character, camera: Camera, enabled: boolean) {
     const l = game.clock
-    this.panel.hidden = !enabled || l.phase !== 'playing' || control.mode === 'free'
+    this.panel.hidden = l.briefing || !enabled || l.phase !== 'playing' || control.mode === 'free'
     if (this.panel.hidden) return
     const inside = control.physics.sublevel
     const driving = control.mode === 'driving'
@@ -111,7 +111,12 @@ export class Minimap {
       set(el, 'transform', translate(x + (u - x) * factor, z + (v - z) * factor) + mark)
     }
     const goal = game.objective
-    pin(this.target, inside ? 111 : goal.x, inside ? -50 : goal.z)
+    pin(
+      this.target,
+      inside && !l.storyMode ? 111 : goal.x,
+      inside && !l.storyMode ? -50 : goal.z,
+      l.chapter === 0 || l.exploring,
+    )
     pin(this.comet, car.position.x, car.position.z, inside || driving)
     set(this.lab, 'visibility', inside ? 'visible' : 'hidden')
     set(this.streets, 'visibility', inside ? 'hidden' : 'visible')

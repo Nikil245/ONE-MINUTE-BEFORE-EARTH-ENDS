@@ -25,7 +25,7 @@ export class Deflection {
     control.interactions.register('tidal', {
       anchor: this.anchor,
       radius: 1.96,
-      available: () => l.state === 'playing' && !l.final && control.physics.sublevel,
+      available: () => l.allows('tidal') && l.state === 'playing' && !l.final && control.physics.sublevel,
       label: () => this.prompt,
       activate: () => {
         this.inspect()
@@ -62,6 +62,7 @@ export class Deflection {
     if (!l.hasBaseline) return 'Review trajectory'
     if (!this.active) return 'Compare trajectories'
     if (this.armed === Infinity) return this.angle === 3 ? 'Activate deflector' : 'Check alignment'
+    if (l.chapter === 6 && l.elapsed - this.armed >= 1) return 'Press X for manual stabilization'
     return this.armed + 1 > l.elapsed ? 'Charging…' : 'Confirm deflection'
   }
   private inspect() {
@@ -85,7 +86,7 @@ export class Deflection {
       story.say('sync')
     } else if (this.angle !== 3) this.incorrect = true
     else if (!Number.isFinite(this.armed)) this.armed = l.elapsed
-    else if (l.elapsed - this.armed >= 1) l.deflect()
+    else if (l.chapter !== 6 && l.elapsed - this.armed >= 1) l.deflect()
   }
   private get nearby() {
     const feet = this.control.physics.feet
@@ -131,9 +132,11 @@ export class Deflection {
           ? 'Charging field…'
           : this.manual
             ? 'Central console • Hold the anchor   /   X to cancel'
-            : l.damaged
-              ? 'Anchor cracked. E to deflect only   /   X for manual stabilization'
-              : 'Field stable. Press E to commit.'
+            : l.chapter === 6
+              ? 'Anchor cracked. Press X for manual stabilization.'
+              : l.damaged
+                ? 'Anchor cracked. E to deflect only   /   X for manual stabilization'
+                : 'Field stable. Press E to commit.'
         : this.incorrect
           ? 'Impact predicted. Match +3° with Q / F.'
           : tuned

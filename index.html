@@ -53,9 +53,14 @@
             <div><span id="stage">Loading assets</span><span id="percent">0%</span></div>
             <progress max="100" value="0"></progress>
           </div>
-          <button id="enter" hidden>
-            Enter City <svg viewBox="0 0 28 20"><path d="M1 10h24M16 1l9 9-9 9" /></svg>
-          </button>
+          <nav id="modes" hidden>
+            <button id="resumeStory">Continue Story</button>
+            <button id="newStory">New Story</button>
+            <button id="enter" hidden>
+              Classic Mode <svg viewBox="0 0 28 20"><path d="M1 10h24M16 1l9 9-9 9" /></svg>
+            </button>
+            <button id="explore" disabled>Free Exploration</button>
+          </nav>
         </div>
       </section>
       <footer>
@@ -71,7 +76,7 @@
           <svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3ZM16 8q4 4 0 8m3-11q7 7 0 14" /></svg
           ><span>Sound on</span>
         </button>
-        <button id="openJournal" hidden>Journal <span id="found"></span></button>
+        <button id="openJournal" hidden>Discovery Journal <span id="found"></span></button>
       </footer>
     </main>
     <div id="skip" hidden><kbd>Space</kbd> Skip intro</div>
@@ -83,17 +88,21 @@
     <div id="loop" hidden>
       <div id="flashback" hidden></div>
       <aside id="tidal" hidden>
-        <small>MERIDIAN   /   TIDAL DEFLECTION</small>
+        <small>MERIDIAN / TIDAL DEFLECTION</small>
         <strong></strong>
         <svg viewBox="0 0 300 126" aria-hidden="true">
-          <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="none" stroke="#6ad7ff26"/></pattern></defs>
-          <rect width="300" height="126" fill="url(#grid)"/>
-          <circle cx="215" cy="83" r="39" fill="none" stroke="#83e4ff" stroke-dasharray="3 4"/>
-          <circle cx="215" cy="83" r="26" fill="#23599a" stroke="#79e2ff"/>
-          <ellipse cx="215" cy="83" rx="9" ry="26" fill="none" stroke="#82d7ff"/>
-          <ellipse cx="215" cy="83" rx="26" ry="10" fill="none" stroke="#82d7ff"/>
-          <path fill="none" stroke="currentColor" stroke-width="3"/>
-          <circle cx="12" cy="9" r="6" fill="#ffcb77"/>
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <rect width="20" height="20" fill="none" stroke="#6ad7ff26" />
+            </pattern>
+          </defs>
+          <rect width="300" height="126" fill="url(#grid)" />
+          <circle cx="215" cy="83" r="39" fill="none" stroke="#83e4ff" stroke-dasharray="3 4" />
+          <circle cx="215" cy="83" r="26" fill="#23599a" stroke="#79e2ff" />
+          <ellipse cx="215" cy="83" rx="9" ry="26" fill="none" stroke="#82d7ff" />
+          <ellipse cx="215" cy="83" rx="26" ry="10" fill="none" stroke="#82d7ff" />
+          <path fill="none" stroke="currentColor" stroke-width="3" />
+          <circle cx="12" cy="9" r="6" fill="#ffcb77" />
         </svg>
         <span></span>
       </aside>
@@ -167,6 +176,12 @@
       </button>
       <div id="bearing">▲ &nbsp; ASTEROID</div>
       <div id="discovery" role="status" hidden></div>
+      <section id="chapterCard" hidden>
+        <small></small>
+        <h2></h2>
+        <p></p>
+        <b>Space &nbsp; / &nbsp; Skip</b>
+      </section>
       <div id="speech" hidden><small></small><span></span></div>
       <div id="caption" hidden><small></small><strong></strong></div>
       <div id="shorten" hidden><kbd>Space</kbd> Skip rewind</div>
@@ -174,6 +189,10 @@
         <small>ENDING UNLOCKED</small>
         <h2>Humanity saved</h2>
         <p></p>
+        <div id="credits" hidden>
+          City &amp; story &nbsp; / &nbsp; T−60 &nbsp; · &nbsp; Voices &nbsp; / &nbsp; Kokoro &nbsp; · &nbsp;
+          Engine &nbsp; / &nbsp; Three.js &amp; Rapier
+        </div>
         <div id="actions">
           <button id="continue">Continue with memories</button><button id="replay">Play again ↵</button
           ><button id="watch" hidden>Watch again</button><button id="endJournal"></button>
@@ -197,7 +216,8 @@
           </select></label
         >
         <label
-          >Mouse sensitivity <input type="range" min=".2" max="2" step=".1" id="sensitivity" aria-label="Mouse sensitivity"
+          >Mouse sensitivity
+          <input type="range" min=".2" max="2" step=".1" id="sensitivity" aria-label="Mouse sensitivity"
         /></label>
         <label>Sound <input id="sound" type="checkbox" /></label>
         <label
@@ -242,6 +262,8 @@
           </div>
           <strong id="overall"></strong><button id="back" aria-label="Close journal">×</button>
         </header>
+        <button id="switchBook" hidden></button>
+        <section id="timeline" hidden></section>
         <section id="possibilities">
           <h3>Possibilities <span>Choose a lead to track</span></h3>
           <div id="choices"></div>
@@ -262,7 +284,10 @@
             </div>
           </section>
         </div>
-        <details id="recallLines" hidden><summary>Memories</summary><div id="memories"></div></details>
+        <details id="recallLines" hidden>
+          <summary>Memories</summary>
+          <div id="memories"></div>
+        </details>
         <details id="conversations" hidden>
           <summary>Overheard in the city</summary>
           <div id="heard"></div>

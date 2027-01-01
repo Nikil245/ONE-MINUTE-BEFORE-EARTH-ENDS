@@ -1,3 +1,4 @@
+import { chapters } from '../loop/Campaign'
 import { possibilities } from './Possibilities'
 import { forget, notes } from '../life/Overheard'
 import { Vector3 } from 'three'
@@ -27,6 +28,7 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
   function show() {
     if (modal.open) return
     get('summary').textContent =
+      (clock.storyMode ? 'STORY   /   ' : 'CLASSIC   /   ') +
       clock.total +
       (clock.total === 1 ? ' LOOP    /    ' : ' TOTAL LOOPS    /    ') +
       clock.endings.size +
@@ -34,6 +36,55 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
       count +
       ' ENDINGS'
     possibilities(game, modal)
+    const toggle = get('switchBook')
+    toggle.hidden = get('title').hidden
+    toggle.textContent = clock.storyMode ? 'View Classic journal' : 'View Story journal'
+    const timeline = get('timeline')
+    timeline.hidden = !clock.storyMode
+    if (clock.storyMode) {
+      get('possibilities').hidden = true
+      const fraction = clock.chapter / chapters.length
+      get('overall').textContent = Math.round(100 * fraction) + '%'
+      get('journal').style.setProperty('--arc', 360 * fraction + 'deg')
+      timeline.replaceChildren(
+        tag(
+          'h3',
+          fraction === 1
+            ? 'Story complete • Free Exploration unlocked'
+            : 'Story progress • Complete each chapter to unlock the next',
+        ),
+      )
+      chapters.forEach((ch, i) => {
+        const row = tag('div', '')
+        const current = i === clock.chapter
+        row.className = current ? 'current' : i < clock.chapter ? 'complete' : 'locked'
+        row.append(
+          tag('b', i === 0 ? 'PROLOGUE' : '0' + i),
+          tag('strong', i > clock.chapter ? 'Locked' : ch.title),
+          tag('span', current ? 'Current' : i < clock.chapter ? '✓' : '—'),
+        )
+        if (current) {
+          row.append(tag('p', ch.mission))
+          if (clock.phase === 'playing') {
+            const destination = clock.final
+              ? 'Coastal Defense'
+              : (game.pin?.name ??
+                (clock.chapter === 4 ? (clock.authorized ? 'Coastal Defense' : 'Meridian Research') : ''))
+            if (destination) row.append(tag('small', destination))
+          }
+        }
+        if (i === 0 && clock.chapter > 0 && game.canWatch) {
+          const watch = tag('button', 'Watch impact')
+          watch.className = 'screening'
+          watch.onclick = () => {
+            game.watch('impact')
+            modal.close()
+          }
+          row.append(watch)
+        }
+        timeline.append(row)
+      })
+    }
     entries.replaceChildren()
     for (const id of Object.keys(clues) as Clue[]) {
       const found = clock.clues.has(id) || (id === '4917' && clock.endings.has('humanity'))
@@ -73,9 +124,9 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
       if (clock.clues.has('vale-id')) track('Meridian gate', 107.89, -35.49)
       else track('Lost property', 99, 71.5)
     }
-    get('tracks').hidden = clock.final
+    get('tracks').hidden = clock.final || clock.storyMode
     get('erase').hidden = true
-    get('fresh').hidden = false
+    get('fresh').hidden = clock.storyMode
     open()
     modal.scrollTop = 0
   }

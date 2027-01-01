@@ -4,7 +4,13 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
-**Phase 8 • Story and choices.** Someone at the park bench knows you. Talk to him early, follow the family’s call in Residential, or look for another way to save the city. Press **J** and choose a lead under **Possibilities**. The map and gold marker follow your choice. The minute pauses while you read. Voices share the existing subtitle and volume settings.
+**Phase 9 • Story campaign.** Choose **New Story** for a prologue and seven connected chapters. The first impact is part of the story. Each new chapter opens with a short introduction. Press **Space** to skip it. You still have the full minute. **J** opens the chapter timeline, current requirements, memories and unlocked cinematics. The gold marker and minimap update as you make discoveries.
+
+**Continue Story** starts the current chapter from the park with your knowledge intact. Failed attempts have no limit. After the credits, **Free Exploration** opens the surviving city without a countdown. **Classic Mode** keeps your previous saves and all seven nonlinear routes. You can switch between the two collections in the title-screen Journal. New Story replaces only Story progress after confirmation.
+
+[Menu](docs/screenshots/phase-9/menu.jpg) · [Chapter introduction](docs/screenshots/phase-9/chapter-1.jpg) · [Campaign and verification • spoilers](docs/PHASE_9_PROGRESS.md)
+
+**Phase 8 • Classic story and choices.** Someone at the park bench knows you. Talk to him early, follow the family’s call in Residential, or look for another way to save the city. Press **J** and choose a lead under **Possibilities**. The map and gold marker follow your choice. The minute pauses while you read. Voices share the existing subtitle and volume settings.
 
 [Open the spoiler-free Journal](docs/screenshots/phase-8/choices.jpg) · [Rescue gameplay](docs/recordings/phase-8-family.mp4) · [Research gameplay](docs/recordings/phase-8-second.mp4) · [Secret route • spoilers](docs/recordings/phase-8-sacrifice.mp4) · [Routes, endings and results • spoilers](docs/PHASE_8_PROGRESS.md)
 
@@ -20,7 +26,7 @@
 
 [Phase 5 routes, gameplay recordings and tests • spoilers](docs/PHASE_5_PROGRESS.md) · [Preview the journal](docs/screenshots/phase-5/unexplored.jpg)
 
-**Your first loop**
+**Your first Classic loop**
 
 You have 60 seconds from the moment you take control. Pass the fountain, turn east at Park North and use **E** at the Meridian Research kiosk. The defense code stays with you when time reverses. Reach Coastal Defense to the west and press **E** at the launch kiosk before impact.
 
@@ -44,11 +50,11 @@ Use a modern WebGL2 desktop browser. The development tools were tested with Node
 npm run dev
 ```
 
-Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**. The browser loads every game asset from the local origin. There are no sign-ins or paid services. If another process uses 5173, follow the URL printed by Vite.
+Open [localhost on port 5173](http://localhost:5173/) and choose **New Story**, **Continue Story** or **Classic Mode**. The browser loads every game asset from the local origin. There are no sign-ins or paid services. If another process uses 5173, follow the URL printed by Vite.
 
 | Control | Action |
 | --- | --- |
-| Enter | Start from title or skip intro |
+| Enter | Start the highlighted mode or skip intro |
 | Space | Skip intro or jump when grounded |
 | W A S D | Jog relative to the camera |
 | Ctrl or C + W A S D | Hold for a precision walk. Use C if your browser reserves Ctrl+W to close the tab. |
@@ -67,8 +73,8 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | F3 in development | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
 | R | Return the player and Comet to their Central Park spawns without extending the clock |
 | Space during a repeat rewind | Skip to the fountain |
-| Enter after an ending | Replay from Loop 01. Restart mission resets launch authorization after Humanity Saved. Continue with memories keeps the current discoveries and increments the loop. |
-| J | Pause to review clues, pin a destination or start fresh. Clearing progress requires confirmation. |
+| Enter after an ending | Advance the Story or retry. In Classic Mode, replay from Loop 01. Restart mission resets launch authorization after Humanity Saved. Continue with memories keeps the current discoveries and increments the loop. |
+| J | Pause to review Story chapters or Classic leads. Clearing Classic progress requires confirmation. |
 | M | Switch between local map and city overview. You can also click the map with the pointer unlocked. |
 | Tab | Adjust graphics, sensitivity, sound, voice volume, subtitles, minimap, camera shake and flashes. |
 

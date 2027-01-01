@@ -214,5 +214,77 @@
     "speed": 0.96,
     "offset": 65.32521,
     "duration": 1.46971
+  },
+  {
+    "key": "ch0",
+    "speaker": "Vale",
+    "text": "One minute. That's all the warning they gave us.",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 67.04492,
+    "duration": 2.52546
+  },
+  {
+    "key": "ch1",
+    "speaker": "Vale",
+    "text": "I felt the ground split. Now I'm back on this bench. Where's the nearest shelter?",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 69.82037,
+    "duration": 3.94454
+  },
+  {
+    "key": "ch2",
+    "speaker": "Vale",
+    "text": "I survived. But what about that family waiting for the bus?",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 74.01492,
+    "duration": 3.16033
+  },
+  {
+    "key": "ch3",
+    "speaker": "Vale",
+    "text": "There has to be a way to save everyone. That schematic had Meridian's seal.",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 77.42525,
+    "duration": 4.22275
+  },
+  {
+    "key": "ch4",
+    "speaker": "Vale",
+    "text": "I built the anchor. While it's running, it sends my memories back. Even if I stop the impact.",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 81.898,
+    "duration": 5.04733
+  },
+  {
+    "key": "ch5",
+    "speaker": "Vale",
+    "text": "Earth survived. So why am I back? The warning. We need to change its course.",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 87.19533,
+    "duration": 3.83746
+  },
+  {
+    "key": "ch6",
+    "speaker": "Vale",
+    "text": "We turned it. But the anchor cracked. What if I held it steady myself?",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 91.28279,
+    "duration": 3.60096
+  },
+  {
+    "key": "ch7",
+    "speaker": "Vale",
+    "text": "I died down there. The anchor sent back my last thoughts. No more resets. This time, we get a tomorrow.",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 95.13375,
+    "duration": 5.25687
   }
 ]

@@ -45,7 +45,12 @@ export class Secrets {
         anchor,
         radius,
         label,
-        available: () => l.state === 'playing' && available(),
+        available: () =>
+          l.allows(id) &&
+          (l.chapter !== 2 || game.family.active) &&
+          (l.chapter !== 6 || id !== 'console' || game.deflection.manual) &&
+          l.state === 'playing' &&
+          available(),
         activate: () => {
           game.pin = undefined
           action()
@@ -242,10 +247,41 @@ export class Secrets {
       target.dispose()
     }
   }
+  private guide() {
+    const game = this.game,
+      l = game.clock
+    switch (l.chapter) {
+      case 1:
+      case 2:
+        if (l.chapter === 2 && !game.family.active) return game.track('Meet Nora • Residential', 70.06, 38)
+        if (!l.clues.has('7304')) return game.track('Read evacuation order', 35.45, -85.11)
+        if (Number.isFinite(this.unlocked)) return game.track('Enter vault', 78, -141.46)
+        return game.track(game.family.active ? 'Escort • North quay' : 'Unlock vault • Quay', 75.78, -141.42)
+      case 3:
+      case 5:
+      case 6:
+      case 7:
+        if (l.final) break
+        if (!l.clues.has('vale-id')) return game.track('Lost property • ID', 99, 71.5)
+        if (!Number.isFinite(this.gate)) return game.track('Scan ID • Meridian', 107.89, -35.49)
+        if (!Number.isFinite(this.shutter)) return game.track('Open B1 shutter', 107.72, -43.72)
+        if (!this.control.physics.sublevel) return game.track('Take lift to B1', 109.67, -43.72)
+        if (l.chapter === 3) return game.track('Center • Personal log', 111, -51.78)
+        if (l.chapter === 7) return game.track('Center • Shut down', 111, -51.78)
+        if (game.deflection.manual) return game.track('Center • Stay behind', 111, -51.78)
+        return game.track(
+          l.trackLoop && !l.hasBaseline ? 'Return next loop' : 'Left • Trajectory',
+          108.9,
+          -51.5,
+        )
+    }
+    game.pin = undefined
+  }
   sample(r: Renderer) {
     const l = this.game.clock,
       t = l.elapsed
     const active = l.phase === 'playing'
+    if (active && l.storyMode) this.guide()
     this.site.arm.rotation.z = 1.49 * s(t - this.gate, 0, 0.69)
     const lift = s(t - this.shutter, 0, 0.87)
     this.site.shutter.position.y = 0.15 + lift * 3.53
@@ -313,8 +349,12 @@ export class Secrets {
           )
       }
     }
-    if (l.ending === 'sacrifice' && t >= 11.8) {
-      const end = s(t, 11.8, 16.8)
+    if (l.finale && t >= 19) {
+      r.camera.position.set(1.55 + (t - 19) * 0.16, 1.72, 10)
+      r.camera.lookAt(2.1, 1.47, 4)
+    }
+    if ((l.ending === 'sacrifice' && t >= 11.8) || (l.finale && t >= 15 && t < 19)) {
+      const end = l.finale ? s(t, 15, 19) : s(t, 11.8, 16.8)
       r.camera.position.set(72 + end * 1.7, 1.47 - end * 0.46, -135 - end * 0.64)
       r.camera.lookAt(73, 1.52 + end * 0.84, -140)
     }

@@ -1,3 +1,4 @@
+import { campaignKey, chapters, permits } from './Campaign'
 import { clues, endings, type Clue, type Ending } from './Endings'
 // Seconds of active simulation. A frame that crosses a boundary contributes
 // only its unused portion to the next shot.
@@ -12,6 +13,7 @@ const saveKey = 't60.progress.v1'
 export class Timeline {
   phase: Phase = 'intro'
   paused = false
+  briefing = false
   elapsed = 0
   number = 1
   impacts = 0
@@ -39,9 +41,37 @@ export class Timeline {
   total = 1
   readonly clues = new Set<Clue>()
   readonly endings = new Set<Ending>()
+  private pending = false
+  chapter = -1
+  get storyMode() {
+    return this.chapter >= 0
+  }
+  get finale() {
+    return this.storyMode && this.ending === 'break-loop'
+  }
+  get exploring() {
+    return this.chapter === chapters.length && this.phase === 'playing'
+  }
+  allows(action: string) {
+    return permits(this.chapter, action)
+  }
   constructor() {
+    this.load(false)
+  }
+  load(story: boolean, reset = false) {
+    if (this.phase !== 'intro') return
+    this.pending = false
+    this.chapter = story ? 0 : -1
+    this.trackLoop = undefined
+    this.clues.clear()
+    this.endings.clear()
+    this.number = this.total = 1
+    if (reset) {
+      this.save()
+      return
+    }
     try {
-      const saved = JSON.parse(localStorage.getItem(saveKey) || 'null')
+      const saved = JSON.parse(localStorage.getItem(story ? campaignKey : saveKey) || 'null')
       if (Array.isArray(saved?.endings))
         for (const id of Object.keys(endings) as Ending[])
           if (saved.endings.includes(id)) this.endings.add(id)
@@ -56,6 +86,14 @@ export class Timeline {
         saved.trackLoop <= this.total
       )
         this.trackLoop = saved.trackLoop
+      if (story && saved?.chapter > 0) {
+        this.chapter = 1
+        for (const ch of chapters.slice(1)) {
+          if (!ch.ending || !this.endings.has(ch.ending)) break
+          this.chapter++
+        }
+        this.pending = !!saved.pending && this.chapter < chapters.length
+      }
       if (saved && saved.version === undefined && Array.isArray(saved.clues) && Array.isArray(saved.endings))
         this.save()
     } catch {
@@ -65,9 +103,10 @@ export class Timeline {
   private save() {
     try {
       localStorage.setItem(
-        saveKey,
+        this.storyMode ? campaignKey : saveKey,
         JSON.stringify({
           version: 2,
+          ...(this.storyMode ? { chapter: this.chapter, pending: !!this.ending } : {}),
           trackLoop: this.trackLoop,
           total: this.total,
           number: this.number,
@@ -102,6 +141,7 @@ export class Timeline {
         : 0
   }
   get approach() {
+    if (this.exploring) return 0
     switch (this.phase) {
       case 'impact':
         return 60
@@ -132,6 +172,7 @@ export class Timeline {
     return this.clues.has('4917')
   }
   get duration() {
+    if (this.finale) return 23
     return this.ending ? endings[this.ending].duration : lengths.victory
   }
   get failed() {
@@ -150,6 +191,7 @@ export class Timeline {
     this.phase = phase
     if (phase === 'impact') this.impacts++
     if (phase === 'respawning') {
+      if (this.chapter === 0) this.chapter = 1
       this.number++
       this.total++
       this.save()
@@ -157,7 +199,14 @@ export class Timeline {
     this.change(phase)
   }
   begin() {
-    if (this.phase === 'intro') this.enter('playing')
+    if (this.phase !== 'intro') return
+    if (this.pending) {
+      this.total++
+      this.number++
+      this.pending = false
+      this.save()
+    }
+    this.enter('playing')
   }
   discover(id: Clue = '4917') {
     if (this.clues.has(id) || this.state !== 'playing') return
@@ -168,7 +217,12 @@ export class Timeline {
     return this.authorized && this.complete(this.final ? 'break-loop' : 'humanity')
   }
   get canShutdown() {
-    return this.authorized && this.clues.has('chronos-shutdown') && this.clues.has('vale-id')
+    return (
+      (!this.storyMode || this.chapter === 7) &&
+      this.authorized &&
+      this.clues.has('chronos-shutdown') &&
+      this.clues.has('vale-id')
+    )
   }
   shutdown() {
     if (!this.canShutdown || this.final || this.state !== 'playing' || this.remaining <= 0) return false
@@ -187,6 +241,10 @@ export class Timeline {
   private complete(id: Ending) {
     if (this.state !== 'playing' || this.remaining <= 0) return false
     if (this.final && id !== 'break-loop') return false
+    if (this.storyMode) {
+      if (chapters[this.chapter]?.ending !== id) return false
+      this.chapter++
+    }
     this.ending = id
     if (id === 'scientist') this.clues.add('chronos-shutdown')
     if (id === 'bunker' || id === 'family') this.clues.add('blueprint')
@@ -200,6 +258,7 @@ export class Timeline {
     if (this.state === 'rewinding' && this.number > 1) this.enter('respawning')
   }
   fresh() {
+    if (this.storyMode) return
     this.trackLoop = undefined
     this.clues.clear()
     this.endings.clear()
@@ -212,8 +271,9 @@ export class Timeline {
   }
   replay(continueStory = false) {
     if (this.paused || !this.finished) return
-    this.total++
-    this.number = continueStory ? this.number + 1 : 1
+    if (this.storyMode) continueStory = true
+    if (this.chapter !== chapters.length) this.total++
+    this.number = this.chapter === chapters.length ? this.number : continueStory ? this.number + 1 : 1
     this.impacts = 0
     if (!continueStory && this.ending === 'humanity') this.clues.delete('4917')
     this.final = false
@@ -223,7 +283,12 @@ export class Timeline {
   }
   advance(dt: number, play: (dt: number) => void) {
     if (this.paused || this.phase === 'intro' || !Number.isFinite(dt)) return
-    while (dt > 0 && !this.finished) {
+    if (this.exploring) {
+      play(dt)
+      this.elapsed += dt
+      return
+    }
+    while (dt > 0 && !this.finished && !this.briefing) {
       const phase = this.phase
       const duration = phase === 'victory' ? this.duration : lengths[phase]
       const step = Math.min(duration - this.elapsed, dt)

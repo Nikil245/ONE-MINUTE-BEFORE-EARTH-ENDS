@@ -2,6 +2,8 @@ import { Simulation } from './life/Simulation'
 import { Crowd } from './life/Crowd'
 import { Traffic } from './life/Traffic'
 import { Minimap } from './ui/Minimap'
+import { campaignKey } from './loop/Campaign'
+import { loadNotes, forget } from './life/Overheard'
 import { journal } from './ui/Journal'
 import { lab } from './world/Lab'
 import { vault } from './world/Vault'
@@ -157,7 +159,7 @@ addEventListener(
       if (e.code === 'Enter' && !enter.hidden && document.activeElement === document.body) {
         e.preventDefault()
         e.stopImmediatePropagation()
-        enter.click()
+        get<HTMLButtonElement>('#modes .primary').click()
       }
     } else if (e.code === 'Tab') {
       e.preventDefault()
@@ -215,6 +217,14 @@ async function main() {
   const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs, vehicle))
   const game = (loop = new Loop(control, renderer, targets, hero, life))
   const secrets = new Secrets(game, control, shelter, hero, research, site)
+  game.titlePlayback = (active) => {
+    title.hidden = active
+    audio.enable(active && prefs.sound)
+    if (!active) {
+      hero.root.visible = false
+      control.update(0, k.time.value)
+    }
+  }
   showJournal = journal(game, modal, () => openPanel(true))
   get('#openJournal').hidden = false
   const effects = new Aftermath(renderer, k, hero, sky.alarm, prefs)
@@ -265,7 +275,7 @@ async function main() {
   function render(dt: number) {
     advance(dt)
     if (control.mode === 'walk' && game.clock.elapsed >= 7) hint.hidden = true
-    tyres.draw(life.time)
+    tyres.draw(game.clock.exploring ? game.clock.elapsed : life.time)
     const flash = effects.sample(game.clock, control.mode === 'driving' ? life.impact : 0)
     secrets.sample(renderer)
     game.display(effects.rock.body.visible ? effects.rock.body.position : null, flash)
@@ -354,8 +364,45 @@ async function main() {
   await afterPaint()
   loader.hidden = true
   enter.hidden = false
-  enter.onclick = () => {
+  const resume = get<HTMLButtonElement>('#resumeStory'),
+    fresh = get<HTMLButtonElement>('#newStory'),
+    explore = get<HTMLButtonElement>('#explore')
+  let saved = false
+  try {
+    saved = !!localStorage.getItem(campaignKey)
+  } catch {
+    /* session only */
+  }
+  function book(story: boolean, reset = false) {
+    if (!reset && story === game.clock.storyMode) return
+    game.clock.load(story, reset)
+    loadNotes(story)
+    if (reset) {
+      game.story.clear()
+      forget()
+    } else game.story.load()
+    game.pin = undefined
+  }
+  book(saved)
+  explore.disabled = game.clock.chapter !== 8
+  explore.title = explore.disabled ? 'Complete Story to unlock' : ''
+  resume.disabled = !saved || !explore.disabled
+  ;(!explore.disabled ? explore : resume.disabled ? fresh : resume).className = 'primary'
+  get('#modes').hidden = false
+  get('#switchBook').onclick = () => {
+    book(!game.clock.storyMode)
+    modal.close()
+    showJournal?.()
+  }
+  enter.onclick = () => startMode(false)
+  fresh.onclick = () => {
+    if (!saved || confirm('Replace your Story progress and Story memories? Classic Mode is unaffected.'))
+      startMode(true, true)
+  }
+  resume.onclick = explore.onclick = () => startMode(true)
+  function startMode(story: boolean, reset = false) {
     if (title.hidden) return
+    book(story, reset)
     title.hidden = true
     audio.enable(prefs.sound)
     then = performance.now()

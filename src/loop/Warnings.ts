@@ -52,7 +52,8 @@ export class Warnings {
     for (const b of this.buses) b.gain.setTargetAtTime(0, at, 0.014)
   }
   update(l: Timeline, at = this.ctx.currentTime) {
-    if (l.paused || l.phase === 'intro' || l.phase === 'respawning' || l.finished) return this.stop(at)
+    if (l.exploring || l.paused || l.phase === 'intro' || l.phase === 'respawning' || l.finished)
+      return this.stop(at)
     const t = l.elapsed
     let alarm = 0,
       bass = 0,

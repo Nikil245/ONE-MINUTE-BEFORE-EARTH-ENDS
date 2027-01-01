@@ -146,11 +146,13 @@ export function storyRoutes({ live = false, delay = 0, glance = false } = {}) {
     yield* walk([108.92, -50.25])
   }
   function* second() {
-    yield* walk([0, 19], [0, 26], [78, 26], [78, 78], [99, 78], [99, 73.53])
-    interact('briefcase')
-    yield* wait(0.62)
-    yield 'badge'
-    yield* nextMinute()
+    if (!l.clues.has('vale-id')) {
+      yield* walk([0, 19], [0, 26], [78, 26], [78, 78], [99, 78], [99, 73.53])
+      interact('briefcase')
+      yield* wait(0.62)
+      yield 'badge'
+      yield* nextMinute()
+    }
     yield* station()
     yield* wait(3.3)
     yield 'station'
@@ -159,7 +161,7 @@ export function storyRoutes({ live = false, delay = 0, glance = false } = {}) {
     yield 'reading'
     interact('Review')
     yield* wait(1)
-    if (l.ending || l.total !== 2) throw Error('Same-loop bypass')
+    if (l.ending || l.total !== l.trackLoop) throw Error('Same-loop bypass')
     yield* nextMinute()
     yield* charge()
     tap('KeyX')
