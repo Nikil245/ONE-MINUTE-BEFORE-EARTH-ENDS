@@ -14,6 +14,7 @@ mat4 skin(float joint){
 }
 
 vec3 wardrobe(inout vec3 p) {
+  if(citizen>41.5)p+=.17*smoothstep(1.46,1.57,p.y)*(p-vec3(0.,1.61,0.));
   int base=textureSize(poses,0).x-4;
   vec4 shirt=dataAt(base);
   vec3 denim=dataAt(base+1).rgb;

@@ -333,7 +333,7 @@ dd {
   border-radius: 2px;
   margin-right: 6px;
 }
-body:has(#interact:not([hidden])) #hint {
+body:has(#interact:not([hidden]), #speech:not([hidden])) #hint {
   display: none;
 }
 #notice {
@@ -648,7 +648,7 @@ dialog:has(#journal:not([hidden])) {
 #journal h2 {
   font-size: clamp(30px, 4vw, 48px);
 }
-#percentFound {
+#overall {
   position: relative;
   display: grid;
   place-items: center;
@@ -657,7 +657,7 @@ dialog:has(#journal:not([hidden])) {
   margin-left: auto;
   font: 800 25px 'Barlow Condensed';
 }
-#percentFound:before {
+#overall:before {
   content: '';
   position: absolute;
   inset: 0;
@@ -688,24 +688,24 @@ dialog:has(#journal:not([hidden])) {
 #journal .unknown {
   color: #929ca9;
 }
-#shelf article {
+:is(#shelf, #alternatives) article {
   display: flex;
   gap: 14px;
   align-items: center;
   padding: 12px 0;
 }
-#shelf strong {
+:is(#shelf, #alternatives) strong {
   font: 800 24px 'Barlow Condensed';
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin: 0;
 }
-#shelf b {
+:is(#shelf, #alternatives) b {
   font-size: 11px;
   color: var(--gold);
   letter-spacing: 0.12em;
 }
-#shelf .unknown b {
+:is(#shelf, #alternatives) .unknown b {
   color: inherit;
 }
 #leads,
@@ -817,19 +817,19 @@ dialog:has(#journal:not([hidden])) {
 #discovery:not([hidden]) ~ #speech {
   bottom: 6%;
 }
-#conversations {
+:is(#conversations, #recallLines) {
   border-top: 1px solid #ffffff21;
   margin-top: 14px;
   padding-top: 12px;
 }
-#conversations summary {
+:is(#conversations, #recallLines) summary {
   cursor: pointer;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   font-size: 11px;
   color: var(--gold);
 }
-#heard p {
+:is(#heard, #memories) p {
   margin: 7px 0 0;
   font-size: 13px;
   color: #e6ebee;
@@ -870,4 +870,137 @@ dialog:has(#journal:not([hidden])) {
   font-weight: 800;
   font-size: 10px;
   border: 1px solid #ffebbf69;
+}
+
+#flashback {
+  position: absolute;
+  inset: 0;
+  background: center / cover url('../story/echo.jpg');
+  mask-image: linear-gradient(90deg, #000, transparent 46%, #000);
+  mix-blend-mode: screen;
+}
+#loop:has(#caption:not([hidden])) #speech {
+  bottom: 25%;
+}
+
+dialog:has(#journal:not([hidden])) {
+  width: min(1040px, 95vw);
+  padding: 18px 30px;
+  scrollbar-color: #d8a353 #17212a;
+}
+#journal header {
+  padding-bottom: 10px;
+}
+#journal h3 {
+  margin: 15px 0 8px;
+}
+#journal h3 span {
+  letter-spacing: 0.06em;
+  color: #fbd693;
+}
+#possibilities h3 span {
+  float: right;
+  font-size: 10px;
+}
+#choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+#choices button {
+  display: block;
+  text-align: left;
+  border: 1px solid #ffd37238;
+  border-left: 2px solid #efb354;
+  padding: 9px 12px;
+  background: #0b141e5e;
+  color: #fff7ea;
+}
+#choices button:hover:enabled,
+#choices button:focus-visible {
+  background: #785a3070;
+  border-color: var(--gold);
+}
+#choices button:disabled {
+  border-color: #ffffff1f;
+  color: #91a0ae;
+}
+#choices strong {
+  display: block;
+  font-size: 14px;
+}
+#choices span,
+#journal article span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b9cad6;
+}
+#pages {
+  grid-template-columns: 1fr 1.22fr;
+  gap: 28px;
+}
+#journal article {
+  padding: 7px 0;
+}
+#journal article img {
+  width: 96px;
+  aspect-ratio: 2;
+  object-fit: cover;
+}
+#journal :is(#shelf, #alternatives) strong {
+  font-size: 19px;
+}
+#memories b {
+  color: #ffcb72;
+}
+@media (max-width: 740px) {
+  #choices {
+    grid-template-columns: 1fr 1fr;
+  }
+  #pages {
+    grid-template-columns: 1fr;
+  }
+}
+#tidal {
+  position: absolute;
+  right: 3%;
+  top: 17%;
+  width: clamp(248px, 25vw, 360px);
+  padding: 16px;
+  color: #ff885c;
+  text-align: left;
+  background: #091523ec;
+  border-top: 2px solid currentColor;
+}
+#tidal[data-clear='true'] {
+  color: #6cfada;
+}
+#tidal small {
+  display: block;
+  color: #f9c882;
+  letter-spacing: 0.14em;
+  font-size: 11px;
+}
+#tidal strong {
+  font: 700 24px 'Barlow Condensed';
+  text-transform: uppercase;
+}
+#tidal svg {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+}
+#tidal span {
+  color: #fff4e3;
+  font-size: 14px;
+}
+#journal .screening {
+  margin-left: auto;
+  font-weight: 800;
+  background: #ffd18c1a;
+  color: #ffd18c;
+  padding: 6px 8px;
+}
+#journal .screening:hover {
+  background: #ffd18c38;
 }

@@ -18,6 +18,24 @@ export class Timeline {
   launchTime = 0
   final = false
   ending?: Ending
+  trackLoop?: number
+  get hasBaseline() {
+    return !!this.trackLoop && this.total > this.trackLoop
+  }
+  observe() {
+    if (this.state !== 'playing' || this.final || this.trackLoop || !this.clues.has('vale-id')) return
+    this.trackLoop = this.total
+    this.save()
+  }
+  get damaged() {
+    return this.hasBaseline && this.endings.has('second') && this.endings.has('family')
+  }
+  stabilize() {
+    return this.damaged && this.complete('sacrifice')
+  }
+  deflect() {
+    return this.hasBaseline && this.complete('second')
+  }
   total = 1
   readonly clues = new Set<Clue>()
   readonly endings = new Set<Ending>()
@@ -31,6 +49,13 @@ export class Timeline {
         for (const id of Object.keys(clues) as Clue[]) if (saved.clues.includes(id)) this.clues.add(id)
       if (Number.isSafeInteger(saved?.number) && saved.number > 0) this.number = saved.number
       this.total = Number.isSafeInteger(saved?.total) ? Math.max(this.number, saved.total) : this.number
+      if (
+        this.clues.has('vale-id') &&
+        Number.isSafeInteger(saved?.trackLoop) &&
+        saved.trackLoop > 0 &&
+        saved.trackLoop <= this.total
+      )
+        this.trackLoop = saved.trackLoop
       if (saved && saved.version === undefined && Array.isArray(saved.clues) && Array.isArray(saved.endings))
         this.save()
     } catch {
@@ -43,6 +68,7 @@ export class Timeline {
         saveKey,
         JSON.stringify({
           version: 2,
+          trackLoop: this.trackLoop,
           total: this.total,
           number: this.number,
           clues: [...this.clues],
@@ -83,6 +109,8 @@ export class Timeline {
         return 60 * (1 - ease(this.elapsed, 4.05, lengths.rewinding))
       case 'victory':
         if (this.ending === 'scientist') return 0
+        if (this.ending === 'sacrifice') return this.launchTime * (1 - ease(this.elapsed, 6, 11))
+        if (this.ending === 'second') return this.launchTime * (1 - ease(this.elapsed, 2, 7))
         if (this.ending === 'bunker') return 60
         return Math.max(this.launchTime, 36) * (1 - ease(this.elapsed, 4.45, 6.4))
       case 'playing':
@@ -150,6 +178,9 @@ export class Timeline {
   identify() {
     return this.clues.has('vale-id') && this.complete('scientist')
   }
+  rescue() {
+    return this.clues.has('7304') && this.complete('family')
+  }
   shelter() {
     return this.clues.has('7304') && this.complete('bunker')
   }
@@ -158,7 +189,7 @@ export class Timeline {
     if (this.final && id !== 'break-loop') return false
     this.ending = id
     if (id === 'scientist') this.clues.add('chronos-shutdown')
-    if (id === 'bunker') this.clues.add('blueprint')
+    if (id === 'bunker' || id === 'family') this.clues.add('blueprint')
     this.endings.add(id)
     this.save()
     this.launchTime = this.elapsed
@@ -169,6 +200,7 @@ export class Timeline {
     if (this.state === 'rewinding' && this.number > 1) this.enter('respawning')
   }
   fresh() {
+    this.trackLoop = undefined
     this.clues.clear()
     this.endings.clear()
     this.total = this.number = 1

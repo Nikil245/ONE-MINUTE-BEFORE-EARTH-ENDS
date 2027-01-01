@@ -1,3 +1,4 @@
+import { Narration } from '../story/Narration'
 import { Voices } from '../life/Voices'
 import { StreetSound } from '../life/StreetSound'
 import { Warnings } from '../loop/Warnings'
@@ -8,6 +9,7 @@ import type { Vector3 } from 'three'
 export class Ambience {
   street?: StreetSound
   voices?: Voices
+  narration?: Narration
   warnings?: Warnings
   private vehicleSound?: MotorSound
   get motor() {
@@ -21,7 +23,10 @@ export class Ambience {
   private paused = false
   setPaused(paused: boolean) {
     this.paused = paused
-    if (paused) this.voices?.stop()
+    if (paused) {
+      this.voices?.stop()
+      this.narration?.stop()
+    }
     if (!this.enabled || !this.audio) return
     if (paused) void this.audio.suspend()
     else void this.audio.resume()
@@ -39,6 +44,7 @@ export class Ambience {
       this.warnings?.stop()
       this.street?.stop()
       this.voices?.stop()
+      this.narration?.stop()
       void this.audio?.suspend()
       return
     }
@@ -66,6 +72,7 @@ export class Ambience {
     }
     this.street = new StreetSound(ctx)
     this.voices = new Voices(ctx)
+    this.narration = new Narration(ctx)
     this.warnings = new Warnings(ctx, buffer)
     this.vehicleSound = new MotorSound(ctx, buffer)
     this.spray = band(1870)
@@ -117,6 +124,7 @@ export class Ambience {
     )
   }
   dispose() {
+    this.narration?.stop()
     this.voices?.stop()
     void this.audio?.close()
   }

@@ -36,11 +36,11 @@ See [the character workshop](PHASE_2.md) for authoring and reproduction details.
 | Phase | Duration | Transition |
 | --- | ---: | --- |
 | Intro | Menu + 8 s or skip | First transfer to walking starts the minute |
-| Playing | 60 active seconds | Zero starts impact once. A valid launch, shelter entry or personal log starts its ending immediately |
+| Playing | 60 active seconds | Zero starts impact once. A successful launch, vault entry, personal log, confirmed deflection or manual stabilization starts its ending immediately |
 | Impact | 3.6 s | Freeze gameplay, cut to the northern avenue, collapse six buildings. With the anchor disabled, hold on failure until retry |
 | Rewinding | 6.4 s | Hold briefly, reverse the same impact samples, then reverse the approach. Space skips from the second rewind |
 | Respawning | 2 s | Increment the loop, restore Explorer and sample the hands and sky pose before releasing control |
-| Victory | 8–15 s then hold | Save the ending at entry, play its shots and wait for replay |
+| Victory | 8–16.8 s then hold | Save the ending at entry, play its shots and wait for replay |
 
 Elapsed time crossing a boundary is split, with spare time passed to the next phase. Live frames cap at 250 ms. Tests and recordings can supply longer deterministic intervals. Explorer receives at most 100 ms per update and retains its fixed Rapier step. No delayed callback schedules impact. R and fall recovery reset actors within the current minute. They cannot add time or cancel a cinematic.
 
@@ -48,7 +48,7 @@ Elapsed time crossing a boundary is split, with spare time passed to the next ph
 
 The two kiosks in `loop/Terminals.ts` stand outside the locked compounds at (±95, −33.6). Each screen has an independent interaction anchor in front of its collider. The existing grounded, range and line-of-sight checks apply. The HUD follows the next destination using a projected world marker with edge arrows. On foot, E reads the tracking data or launches the interceptor. The Meridian code is applied automatically at Coastal Defense.
 
-The key remains `t60.progress.v1`. Timeline validates and migrates the legacy loop number and the `clues` and `endings` arrays and adds `version: 2` and cumulative `total`. A legacy record has no prior replay history, so total starts at the saved loop number. Storage failure leaves a playable in-memory session. Replay starts Loop 01 and keeps discoveries. Restart mission after Humanity Saved clears active launch authorization, which the journal can recall. Continue with memories increments the current run counter. Fresh adventure clears the four ending slots, clues and counters after confirmation. Preferences are separate. A reload restarts the minute with the saved knowledge. Door poses, final-attempt state, waypoint pins and destruction are transient.
+The key remains `t60.progress.v1`. Timeline validates and migrates the legacy loop number and the `clues` and `endings` arrays and adds `version: 2` and cumulative `total`. A legacy record has no prior replay history, so total starts at the saved loop number. Storage failure leaves a playable in-memory session. Replay starts Loop 01 and keeps discoveries. Restart mission after Humanity Saved clears active launch authorization, which the journal can recall. Continue with memories increments the current run counter. After confirmation, Fresh adventure clears all seven endings, clues, research observations, memories and overheard notes and resets the counters. Preferences are separate. A reload restarts the minute with the saved knowledge. Door poses, final-attempt state, waypoint pins and destruction are transient.
 
 ### Story and sublevels
 
@@ -124,3 +124,13 @@ The longer buffer axis is also capped at 2160 pixels. Fine detail is culled rela
 The voice bus in `life/Voices.ts` loads the same-origin Opus file when entering the city. One bank, panner, two filters and a short delay serve the whole crowd. A temporary buffer source plays one slice and disconnects on completion. The camera transforms the sound into listener space. Ordinary speech fades out by 23 m. Alerts use the closest speaker with a reduced distance range to keep the broadcast audible on the surface. The timeline selects the cue and offset even after an interruption. Captions work when muted. The player must be within 14 m for over 70% of a marked line to record it. `life/Overheard.ts` saves only whitelisted hint IDs in `t60.overheard.v1`. These never authorize interactions. Fresh adventure clears them.
 
 `ui/Minimap.ts` rasterizes street and building footprints once. The SVG overlays update the player heading, view cone, objective and car independently of the base image. Discovered locations use the same clue IDs as the Journal. B1 has a separate chart. `vehicle/TyreTrail.ts` reuses 256 strip segments and 96 smoke sprites. Marks fade within 5.5 s and clear on leaving play. Impact easing affects destruction sampling only.
+
+## Story and missions in Phase 8
+
+`loop/Timeline.ts` still owns the minute, the outcome and the save. `loop/Loop.ts` registers story and mission controllers on the same explorer and clock. `ui/Possibilities.ts` creates Journal buttons from current knowledge and uses the existing objective pin. The set of ending IDs comes from `loop/Endings.ts`. Unknown entries never receive their title, description, artwork or replay button. When walking or at an ending, Journal playback temporarily borrows the victory camera and suspends the current line. Finishing playback or pressing Space restores the original clock, camera and dialogue, then reopens the Journal. It never calls the award or new-loop paths.
+
+`story/Story.ts` selects lines, advances the queue with simulation time, saves recognized memory IDs and restores the head pose after drawing. `story/Narration.ts` slices one same-origin Opus bank, including a filtered signal for recordings. The rescue uses `Story.respond` to queue the family’s lines behind Vale’s first reaction without delaying control. The opening controls hide while the shared subtitle is visible. When the queue empties, street speech regains the caption and voice channel. No synthesis engine ships.
+
+`story/Family.ts` projects the leader onto a pavement corridor. The three actors use one scalar distance and speed history. The approach to the quay avoids the lamp at the north kerb. Each traffic lane tests its arc distance to the reserved crossing before acceleration. The shared crowd rig solves the hand poses and uploads rows 40–42 to the same pose texture. Contact shadows use a separate six-instance batch over the existing plane and material. The original ambient actor counts and collision histories are unchanged.
+
+`story/Deflection.ts` manages the B1 screen, comparison, alignment and charge. The first observation stores the lifetime loop count. The next attempt must have a larger count. After the family and deflection endings are saved, X at the charged left screen selects or cancels the manual path. The central console still requires E to commit. This branch uses the same field and a separate B1 and quay sequence. `loop/Secrets.ts` owns the central-console interaction and samples the underground shots. `loop/Aftermath.ts` and `loop/Asteroid.ts` reuse the asteroid and particle pools for the flyby. The interceptor remains a separate timeline branch.

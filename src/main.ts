@@ -133,13 +133,15 @@ const events = new AbortController()
 document.addEventListener(
   'pointerlockchange',
   () => {
-    if (modal.open && document.pointerLockElement) document.exitPointerLock()
+    if ((modal.open || loop?.clock.phase === 'victory') && document.pointerLockElement)
+      document.exitPointerLock()
   },
   { signal: events.signal },
 )
 addEventListener(
   'keydown',
   (e) => {
+    if (loop?.watching && !modal.open && e.code === 'KeyJ') return
     if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) {
       if (modal.open && !get('#journal').hidden) modal.close()
       else if (!modal.open) showJournal?.()
@@ -211,7 +213,7 @@ async function main() {
   })
   physics.reset()
   const control = (explorer = new Explorer(camera, physics, hero, renderer.gl.domElement, prefs, vehicle))
-  const game = (loop = new Loop(control, renderer, targets))
+  const game = (loop = new Loop(control, renderer, targets, hero, life))
   const secrets = new Secrets(game, control, shelter, hero, research, site)
   showJournal = journal(game, modal, () => openPanel(true))
   get('#openJournal').hidden = false
@@ -246,10 +248,12 @@ async function main() {
   function advance(dt: number) {
     if (game.clock.paused) return
     game.update(dt, k.time.value)
-    tyres.sample(game.clock, vehicle.drive, control.mode === 'driving')
+    game.story.update()
+    if (!game.watching) tyres.sample(game.clock, vehicle.drive, control.mode === 'driving')
     life.impact = vehicle.drive.impact
     life.onFoot = control.mode === 'walk'
     life.advance(game.clock, prefs.preset, control.introTime)
+    game.family.update()
     if (game.clock.phase === 'intro') {
       k.time.value += dt
       mixer.update(dt)
@@ -273,8 +277,13 @@ async function main() {
     crowd.draw(life, camera)
     traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash)
     if (prefs.sound) audio.street?.update(life, game.clock, camera.position)
-    audio.voices?.update(life, game.clock, camera, prefs)
+    if (!game.clock.paused) {
+      if (game.story.line) audio.voices?.stop()
+      if (!audio.narration?.update(game.story, prefs)) audio.voices?.update(life, game.clock, camera, prefs)
+    }
+    game.story.poseHead(prefs.reduceFlash)
     renderer.draw(hero)
+    game.story.restore()
     effects.restoreCamera()
     if (prefs.sound && !game.clock.paused) audio.warnings?.update(game.clock)
     audio.update(camera.position)

@@ -201,6 +201,9 @@ export class Aftermath {
       t = l.elapsed,
       c = this.r.camera
     const level = this.prefs.preset === 'High' ? 3 : this.prefs.preset === 'Medium' ? 2 : 1
+    const last = l.ending === 'sacrifice'
+    const flight = last ? t - 5.4 : t
+    const pass = l.ending === 'second' || (last && flight >= 0 && t < 11.8)
     const vault = l.ending === 'bunker'
     const impact = phase === 'impact' || (vault && t >= 3 && t < 6.2),
       back = phase === 'rewinding',
@@ -223,7 +226,23 @@ export class Aftermath {
       c.updateProjectionMatrix()
     }
     if (time || this.lastTime || win || this.rock.body.visible) {
-      this.rock.sample(win ? l.launchTime : time, damage, win ? t : -1, level, this.smoke, this.fire)
+      this.rock.sample(
+        pass ? 46 : win ? l.launchTime : time,
+        damage,
+        win ? t : -1,
+        level,
+        this.smoke,
+        this.fire,
+        pass ? flight : -1,
+      )
+      if (pass) {
+        const p = this.rock.body.position
+        const settle = s(flight, 5.1, 9.65)
+        c.position.set(-16 + flight * 3.3, 42 + flight * 1.5, -43 + flight * 2.3)
+        c.lookAt(lerp(p.x * 0.81, 77, settle), lerp(p.y - 25, 18, settle), lerp(p.z, -152, settle))
+        c.fov = 57
+        c.updateProjectionMatrix()
+      }
       this.missile.sample(win ? t : -1, c, level, this.smoke, this.fire)
       this.rain(time + damage, level)
       this.damage.sample(damage, level, this.smoke, this.fire)

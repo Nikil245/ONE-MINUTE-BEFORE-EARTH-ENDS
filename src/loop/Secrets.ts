@@ -1,3 +1,4 @@
+import { reach } from '../player/reach'
 import { Assembly, steel, ink } from '../world/Sublevel'
 import * as T from 'three'
 import type { Explorer } from '../core/Explorer'
@@ -88,9 +89,16 @@ export class Secrets {
       'vault',
       78,
       -141.46,
-      () => 'Enter bunker',
+      () =>
+        game.family.active
+          ? game.family.ready
+            ? 'Bring everyone inside'
+            : 'Wait for the family'
+          : 'Enter bunker',
       () => {
-        l.shelter()
+        if (!game.family.active) l.shelter()
+        else if (game.family.ready) l.rescue()
+        else game.notify('STAY TOGETHER', 'Wait here until everyone reaches the door. Press E to go inside.')
       },
       () => !l.final && l.elapsed - this.unlocked >= 1,
       2.1,
@@ -102,6 +110,7 @@ export class Secrets {
       () => 'Inspect lost briefcase',
       () => {
         l.discover('vale-id')
+        game.story.once('badge')
         game.pin = { name: 'Meridian gate', position: new T.Vector3(107.89, 1.4, -35.49) }
         game.notify(
           'MERIDIAN   /   DR. ADRIAN VALE',
@@ -147,6 +156,7 @@ export class Secrets {
       () => 'Take lift to B1',
       () => {
         control.lift(research.feet, true)
+        game.story.once('lab')
         game.dismiss()
       },
       () => !l.final && l.elapsed - this.shutter >= 0.87,
@@ -157,7 +167,10 @@ export class Secrets {
       111,
       -45.8,
       () => 'Return to courtyard',
-      () => control.lift(research.exit, false),
+      () => {
+        game.deflection.manual = false
+        control.lift(research.exit, false)
+      },
       () => control.physics.sublevel,
       1.6,
       -16.6,
@@ -166,8 +179,17 @@ export class Secrets {
       'console',
       111,
       -51.78,
-      () => (l.canShutdown ? 'Disable anchor · No rewind' : 'Read personal log'),
+      () =>
+        game.deflection.manual
+          ? 'Stay behind • Stabilize anchor'
+          : l.canShutdown
+            ? 'Disable anchor · No rewind'
+            : 'Read personal log',
       () => {
+        if (game.deflection.manual) {
+          l.stabilize()
+          return
+        }
         if (l.shutdown()) {
           control.lift(research.exit, false)
           game.notify('FINAL LOOP   /   REWIND DISABLED', 'Launch at Coastal Defense before impact.')
@@ -185,12 +207,14 @@ export class Secrets {
       () => {
         l.identify()
       },
-      () => control.physics.sublevel && l.canShutdown,
+      () => control.physics.sublevel && l.canShutdown && !game.deflection.manual,
       1.43,
       -16.6,
     )
     control.onReset = () => {
       game.dismiss()
+      game.family.reset()
+      game.deflection.reset()
       lock(true)
       this.unlocked = this.gate = this.shutter = Infinity
     }
@@ -241,12 +265,35 @@ export class Secrets {
       r.sun.intensity = 5.42 + 0.8 * u
     }
     const fade = ending && t >= 6.45 && t < 10
-    lab.visible = fade || scientist || (active && this.control.physics.sublevel)
+    const holding = l.ending === 'sacrifice' && t < 5.4
+    lab.visible = holding || fade || scientist || (active && this.control.physics.sublevel)
     if (lab.visible) {
       this.research.spin(t, fade ? 1 - s(t, 6.8, 9.64) : 1)
       if (fade) lab.aim(r.camera, 1.6 - (t - 6.45) * 0.51, 2.03, 1.23, 0, 2.2, -2.73)
       r.sun.intensity = 0.12
       r.scene.environmentIntensity = 0.23
+      if (holding) {
+        this.hero.root.visible = true
+        this.hero.motion.reset()
+        this.hero.motion.intro(t)
+        this.hero.place(new T.Vector3(110.53, -17.966, -51.44), Math.PI)
+        const bone = (name: string) => this.hero.root.getObjectByName(name)!
+        bone('Head').rotateX(0.34 - 0.42 * s(t, 2.1, 3.9))
+        for (const sign of [-1, 1]) {
+          const side = sign === 1 ? 'Left' : 'Right'
+          reach(
+            bone(side + 'Arm'),
+            bone(side + 'ForeArm'),
+            bone(side + 'Hand'),
+            new T.Vector3(110.53 - sign * 0.28, -16.74, -51.97),
+            new T.Vector3(sign * -1, -1, 0),
+            s(t, 0.1, 1.28),
+          )
+        }
+        this.research.spin(t, 1 - 0.94 * s(t, 3.6, 5.4))
+        if (t < 2.1) lab.aim(r.camera, 0.9 - t * 0.33, 1.82, 1.03, -0.36, 1.35, -1.22)
+        else lab.aim(r.camera, -1.91 + (t - 2.1) * 0.15, 1.8, -1.31, -0.46, 1.57, -0.54)
+      }
       if (scientist) {
         this.hero.root.visible = true
         this.hero.motion.reset()
@@ -265,6 +312,26 @@ export class Secrets {
             -2.13,
           )
       }
+    }
+    if (l.ending === 'sacrifice' && t >= 11.8) {
+      const end = s(t, 11.8, 16.8)
+      r.camera.position.set(72 + end * 1.7, 1.47 - end * 0.46, -135 - end * 0.64)
+      r.camera.lookAt(73, 1.52 + end * 0.84, -140)
+    }
+    if (l.ending === 'family') {
+      const room = this.shelter.room
+      room.visible = true
+      this.shelter.sample(t - 3.95)
+      this.shelter.open(1 - s(t, 3.95, 4.95))
+      this.hero.root.visible = true
+      this.hero.motion.reset()
+      this.hero.motion.intro(t)
+      this.hero.place(new T.Vector3(77.18, -17.966, -145.08), Math.PI - 0.57)
+      if (t < 4) room.aim(r.camera, 0.24 - t * 0.13, 1.43 - t * 0.07, 0.17 - t * 0.12, 0, 1.29, -2.37)
+      else room.aim(r.camera, 1.76 - (t - 4) * 0.3, 1.39 + t * 0.107, 1.1 + (t - 4) * 0.48, 0, 1.36, -2.5)
+      r.sun.intensity = 0.35
+      r.scene.environmentIntensity = 0.44
+      return
     }
     const bunker = l.ending === 'bunker'
     this.shelter.open(bunker ? 1 - s(t, 0, 1) : s(t - this.unlocked, 0, 1))

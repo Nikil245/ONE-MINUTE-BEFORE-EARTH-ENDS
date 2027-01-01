@@ -4,6 +4,10 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
+**Phase 8 • Story and choices.** Someone at the park bench knows you. Talk to him early, follow the family’s call in Residential, or look for another way to save the city. Press **J** and choose a lead under **Possibilities**. The map and gold marker follow your choice. The minute pauses while you read. Voices share the existing subtitle and volume settings.
+
+[Open the spoiler-free Journal](docs/screenshots/phase-8/choices.jpg) · [Rescue gameplay](docs/recordings/phase-8-family.mp4) · [Research gameplay](docs/recordings/phase-8-second.mp4) · [Secret route • spoilers](docs/recordings/phase-8-sacrifice.mp4) · [Routes, endings and results • spoilers](docs/PHASE_8_PROGRESS.md)
+
 **Phase 7 adds voices, street broadcasts and a live minimap.** Stay near the fountain for the start of the minute to hear the same conversation recur. Press **J** to review what you overheard or **M** to see the city. The amber diamond follows your current objective. The red car marks the parked Comet.
 
 [Watch 89 seconds of gameplay with stereo sound](docs/recordings/phase-7.mp4) · [Phase 7 gallery and test results](docs/PHASE_7_PROGRESS.md)
@@ -12,7 +16,7 @@
 
 [Watch the city and reversal](docs/recordings/phase-6.mp4) · [City life gallery and results](docs/PHASE_6_PROGRESS.md)
 
-**There are four endings.** Press **J** to open the Discovery Journal, follow a lead or start a fresh adventure. Each discovery survives the next impact. Unseen endings stay hidden until you find them.
+**Seven endings are playable, including the original four.** Press **J** to open the Discovery Journal, follow a lead or start a fresh adventure. Each discovery survives the next impact. Unseen endings stay hidden until you find them.
 
 [Phase 5 routes, gameplay recordings and tests • spoilers](docs/PHASE_5_PROGRESS.md) · [Preview the journal](docs/screenshots/phase-5/unexplored.jpg)
 
@@ -53,6 +57,9 @@ Open [localhost on port 5173](http://localhost:5173/) and select **Enter City**.
 | Mouse | Rotate. Click to recapture after Escape, or drag if pointer lock is unavailable. |
 | F2 in development | Toggle flight and return to the player position |
 | E | Use a terminal, enter the Comet or exit below 0.65 m/s. If the driver door is blocked, use the passenger side for the return trip. |
+| Q / F at the trajectory screen | Adjust the phase. Use E to check, activate and confirm. |
+| X when prompted in B1 | Select or cancel manual stabilization. The central console asks for a separate confirmation. |
+| Watch again | Replay the current ending. On foot or after an ending, Journal → Watch plays any unlocked ending. Space returns to the Journal. |
 | W / S in car | Accelerate / brake, then hold to reverse |
 | A / D · Space in car | Steer · Handbrake |
 | Mouse · F · H in car | Orbit · Toggle headlights · Hold horn |
@@ -75,7 +82,7 @@ npm run build
 npm run preview
 ```
 
-Preview serves `dist/` at [port 4173](http://localhost:4173/). Use an HTTP server for modules and assets. The game needs no browser extension or installation. Production excludes Gemini reference media, debug controls and QA hooks. Three local game captures appear as photographs in the story.
+Preview serves `dist/` at [port 4173](http://localhost:4173/). Use an HTTP server for modules and assets. The game needs no browser extension or installation. Production excludes Gemini reference media, debug controls and QA hooks. The lab photographs, flashbacks and Journal artwork use local gameplay captures.
 
 With the dev server running, the following commands use Playwright Core and a local Chrome binary. Set `CHROME` to your browser path if it differs from `/usr/bin/google-chrome`. The default QA URL is `http://127.0.0.1:5173/`. Use `STILLS=1 npm run test:player` to refresh the Phase 2 gallery. `T60_STILLS=/tmp/city npm run test:browser` sends the wider city checks to a separate directory and preserves the Phase 1 gallery.
 
@@ -86,6 +93,18 @@ node tests/gemini-vehicle-qa/run-all.mjs
 WITH_PREVIEW=1 node tests/gemini-qa/run-all.mjs
 node tests/phase-4/gameplay.mjs
 node tests/phase-6/city-life.mjs
+node tests/final-qa/verify-endings-and-life.mjs  # Original four routes in real time, both servers
+node tests/final-qa/cross-browser-prod.mjs
+SESSION_SECONDS=100 node tests/gemini-phase4-qa/phase4-stress-perf.mjs  # Both servers, idle GPU
+node tests/phase-8/story.mjs
+node tests/phase-8/choices.mjs
+node tests/phase-8/save.mjs
+node tests/phase-8/crossings.mjs
+node tests/phase-8/production.mjs # Production preview on 4173 with Chrome and Playwright Firefox
+node tests/phase-8/profile.mjs # High preset, idle GPU
+node tests/phase-8/verify.mjs family reset second sacrifice witness
+LIVE=1 node tests/phase-8/verify.mjs second family sacrifice
+node scripts/record-story.mjs family second sacrifice  # Refresh Phase 8 media with FFmpeg
 node scripts/record-city.mjs  # Refresh Phase 6 media only
 node tests/phase-5/gameplay.mjs
 node tests/phase-5/regression.mjs

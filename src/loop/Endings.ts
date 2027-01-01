@@ -10,6 +10,21 @@ export const endings = {
     duration: 12,
     message: 'You built the Chrono-Anchor. Only you can switch it off.',
   },
+  family: {
+    name: 'The Last Family',
+    duration: 9,
+    message: 'The doors held. Ellie made you promise to teach her the names of the stars.',
+  },
+  second: {
+    name: 'Second Chance',
+    duration: 11.6,
+    message: 'The tide turns the asteroid. Your old bus pulls up on time. For once, you take it home.',
+  },
+  sacrifice: {
+    name: 'The Sacrifice',
+    duration: 16.8,
+    message: 'Your hand held the anchor until the sky was clear. Ellie still looks for your star.',
+  },
   bunker: {
     name: 'Beneath the City',
     duration: 10,

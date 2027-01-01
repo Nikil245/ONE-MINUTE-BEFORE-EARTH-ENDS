@@ -81,6 +81,22 @@
     <div id="speedometer" hidden><span></span><strong>0</strong> KM/H <b hidden>LIGHTS</b></div>
     <div id="cometMarker" hidden>COMET &nbsp; ▾</div>
     <div id="loop" hidden>
+      <div id="flashback" hidden></div>
+      <aside id="tidal" hidden>
+        <small>MERIDIAN   /   TIDAL DEFLECTION</small>
+        <strong></strong>
+        <svg viewBox="0 0 300 126" aria-hidden="true">
+          <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="none" stroke="#6ad7ff26"/></pattern></defs>
+          <rect width="300" height="126" fill="url(#grid)"/>
+          <circle cx="215" cy="83" r="39" fill="none" stroke="#83e4ff" stroke-dasharray="3 4"/>
+          <circle cx="215" cy="83" r="26" fill="#23599a" stroke="#79e2ff"/>
+          <ellipse cx="215" cy="83" rx="9" ry="26" fill="none" stroke="#82d7ff"/>
+          <ellipse cx="215" cy="83" rx="26" ry="10" fill="none" stroke="#82d7ff"/>
+          <path fill="none" stroke="currentColor" stroke-width="3"/>
+          <circle cx="12" cy="9" r="6" fill="#ffcb77"/>
+        </svg>
+        <span></span>
+      </aside>
       <div id="clock">
         <small>T−60 <i></i> LOOP <span></span></small><strong>01:00</strong>
         <div></div>
@@ -160,7 +176,7 @@
         <p></p>
         <div id="actions">
           <button id="continue">Continue with memories</button><button id="replay">Play again ↵</button
-          ><button id="endJournal"></button>
+          ><button id="watch" hidden>Watch again</button><button id="endJournal"></button>
         </div>
       </div>
       <div id="flash"></div>
@@ -224,22 +240,29 @@
             <small id="summary"></small>
             <h2>Discovery journal</h2>
           </div>
-          <strong id="percentFound"></strong><button id="back" aria-label="Close journal">×</button>
+          <strong id="overall"></strong><button id="back" aria-label="Close journal">×</button>
         </header>
+        <section id="possibilities">
+          <h3>Possibilities <span>Choose a lead to track</span></h3>
+          <div id="choices"></div>
+        </section>
         <div id="pages">
           <section>
             <h3>Clues</h3>
             <div id="entries"></div>
           </section>
           <section>
-            <h3>Endings</h3>
+            <h3>Original endings · <span id="percentFound"></span></h3>
             <div id="shelf"></div>
+            <h3 id="moreTitle">New endings</h3>
+            <div id="alternatives"></div>
             <div id="tracks">
               <h3>Track a lead</h3>
               <div id="leads"></div>
             </div>
           </section>
         </div>
+        <details id="recallLines" hidden><summary>Memories</summary><div id="memories"></div></details>
         <details id="conversations" hidden>
           <summary>Overheard in the city</summary>
           <div id="heard"></div>

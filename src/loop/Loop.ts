@@ -1,4 +1,9 @@
-import { endings, clues } from './Endings'
+import { Deflection } from '../story/Deflection'
+import { Family } from '../story/Family'
+import { Story } from '../story/Story'
+import type { Character } from '../player/Character'
+import type { Simulation } from '../life/Simulation'
+import { endings, clues, type Ending } from './Endings'
 import * as T from 'three'
 import type { Explorer } from '../core/Explorer'
 import type { Renderer } from '../core/Renderer'
@@ -12,6 +17,13 @@ function text(el: Element, value: string) {
 
 export class Loop {
   readonly clock = new Timeline()
+  readonly missions: { name: string; detail: () => string; select: () => void }[] = []
+  readonly deflection: Deflection
+  readonly family: Family
+  readonly story: Story
+  track(name: string, x: number, z: number) {
+    this.pin = { name, position: new T.Vector3(x, 1.4, z) }
+  }
   pin?: { name: string; position: T.Vector3 }
   private point = new T.Vector3()
   private until = 0
@@ -29,7 +41,12 @@ export class Loop {
     private control: Explorer,
     private renderer: Renderer,
     private targets: ReturnType<typeof import('./Terminals').terminals>,
+    hero: Character,
+    life: Simulation,
   ) {
+    this.story = new Story(this, control, hero, life)
+    this.family = new Family(this, control, life)
+    this.deflection = new Deflection(this, control)
     const l = this.clock
     l.change = (phase) => this.change(phase)
     targets.forEach((anchor, i) =>
@@ -54,6 +71,11 @@ export class Loop {
         },
       }),
     )
+    get('watch').onclick = () => {
+      if (!l.finished || !l.ending || l.paused) return
+      l.elapsed = 0
+      this.story.rewatch()
+    }
     get('continue').onclick = () => {
       l.replay(true)
       control.capture()
@@ -62,6 +84,43 @@ export class Loop {
       l.replay()
       control.capture()
     }
+  }
+  private resume?: () => void
+  get watching() {
+    return !!this.resume
+  }
+  get canWatch() {
+    return (
+      !this.watching &&
+      (this.clock.finished || (this.clock.phase === 'playing' && this.control.mode === 'walk'))
+    )
+  }
+  // Screen a discovered ending without making a new attempt. The real
+  // countdown, mission state and dialogue resume at the same instant.
+  watch(id: Ending) {
+    const l = this.clock
+    if (!this.canWatch || !l.endings.has(id)) return
+    const { phase, elapsed, launchTime, ending } = l
+    const restoreStory = this.story.suspend()
+    const camera = this.renderer.camera,
+      fov = camera.fov
+    this.resume = () => {
+      Object.assign(l, { phase, elapsed, launchTime, ending })
+      restoreStory()
+      this.resume = undefined
+      this.control.cinematic = phase !== 'playing'
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+      if (phase === 'playing') this.control.update(0, 0)
+      get('endJournal').click()
+    }
+    this.control.cinematic = true
+    this.control.interactions.hide()
+    get('hint').hidden = true
+    l.launchTime = phase === 'playing' ? elapsed : launchTime
+    l.phase = 'victory'
+    l.ending = id
+    l.elapsed = 0
   }
   get objective() {
     return !this.clock.final && this.pin
@@ -96,6 +155,11 @@ export class Loop {
   }
   key(e: KeyboardEvent) {
     if (this.clock.paused || e.repeat) return
+    if (this.resume) {
+      if (e.code === 'Space') this.resume()
+      return
+    }
+    if (this.clock.state === 'playing') this.deflection.key(e.code)
     if (e.code === 'Space' && this.clock.phase === 'rewinding') {
       e.preventDefault()
       this.clock.skip()
@@ -111,6 +175,11 @@ export class Loop {
   }
   update(dt: number, time: number) {
     if (this.clock.paused) return
+    if (this.resume) {
+      this.clock.advance(dt, this.play)
+      if (this.clock.finished) this.resume()
+      return
+    }
     if (this.clock.phase === 'intro') {
       this.control.update(dt, time)
       if (this.control.mode !== 'title' && this.control.mode !== 'intro') this.clock.begin()
@@ -129,6 +198,7 @@ export class Loop {
       text(get('endJournal'), 'Journal   ' + completion)
       text(get('memory'), ['J   JOURNAL', ...[...l.clues].map((id) => clues[id][0])].join('   ·   '))
     }
+    this.deflection.draw()
     get('loop').hidden = phase === 'intro'
     if (phase === 'intro') return
     const live = phase === 'playing'
@@ -177,12 +247,28 @@ export class Loop {
       text(caption.firstElementChild!, t < 10 ? 'PROJECT CHRONOS   /   OFFLINE' : 'T + 00:01')
       text(caption.lastElementChild!, t < 10 ? 'Anchor signal lost' : 'The sun keeps moving.')
     }
+    if (l.ending === 'sacrifice') {
+      caption.hidden = l.finished || t < 7.8 || (t >= 11.8 && t < 14.6)
+      text(caption.firstElementChild!, t < 11.8 ? 'CHRONOS   /   MANUAL HOLD' : 'MERIDIAN   /   B1')
+      text(caption.lastElementChild!, t < 11.8 ? 'Trajectory clear' : 'Signal lost')
+    }
+    if (l.ending === 'second') {
+      caption.hidden = l.finished || (t >= 3 && t < 5.6) || t >= 8
+      text(caption.firstElementChild!, 'MERIDIAN   /   TIDAL ARRAY')
+      text(caption.lastElementChild!, t < 3 ? 'Field engaged' : 'Impact averted')
+    }
+    if (l.ending === 'family') {
+      caption.hidden = l.finished || t < 4.4
+      text(caption.firstElementChild!, 'CONTINUITY VAULT   /   −18 M')
+      text(caption.lastElementChild!, t < 6.3 ? 'Seal confirmed' : 'Four heartbeats.')
+    }
     if (l.ending === 'bunker') {
       caption.hidden = l.finished || (t >= 2.85 && t < 6.2)
       text(caption.firstElementChild!, t < 3 ? 'CONTINUITY VAULT   /   −18 M' : 'EMERGENCY BAND   /   01')
       text(caption.lastElementChild!, t < 3 ? 'Seal confirmed' : 'Is anyone still out there?')
     }
     get('shorten').hidden = !(rewind && l.number > 1)
+    get('watch').hidden = !l.finished || !l.ending
     get('ending').hidden = !l.finished
     if (l.finished) {
       get('continue').hidden = l.ending !== 'humanity'
@@ -220,7 +306,14 @@ export class Loop {
     if (this.control.physics.sublevel) {
       marker.hidden = true
       text(obj.firstElementChild!, 'MERIDIAN   /   B1')
-      text(obj.lastElementChild!, l.canShutdown ? 'Disable the anchor' : 'Inspect the central console')
+      text(
+        obj.lastElementChild!,
+        this.deflection.manual
+          ? 'Center • Stay behind   /   X to cancel'
+          : l.canShutdown
+            ? 'Center • Shutdown   /   Left • Trajectory'
+            : 'Center • Log   /   Left • Trajectory',
+      )
       return
     }
     const pin = l.final ? undefined : this.pin

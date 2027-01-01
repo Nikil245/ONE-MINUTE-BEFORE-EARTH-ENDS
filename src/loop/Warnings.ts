@@ -77,6 +77,26 @@ export class Warnings {
       bass = 0.086 * (0.7 + 0.3 * Math.cos(t * 3))
       sweep = 0.043 + 0.1 * decay(t % 4, 2)
       sweepHz = 356 + 170 * Math.sin(t * 1.5)
+    } else if (l.ending === 'sacrifice' && t < 5.4) {
+      const power = 1 - ramp((t - 3.7) / 1.7)
+      bass = 0.08 * power
+      sweep = 0.074 * power
+      sweepHz = 110 + 452 * power
+      rumble = 0.45 * decay(t - 1.32, 3)
+    } else if (l.ending === 'second' || l.ending === 'sacrifice') {
+      const t = l.ending === 'sacrifice' ? l.elapsed - 5.4 : l.elapsed
+      const arc = Math.exp(-0.29 * (t - 3.55) ** 2)
+      sweepHz = 1260 - 1090 * ramp((t - 1) / 5)
+      sweep = 0.18 * arc
+      rumble = 0.53 * arc
+      bass = 0.12 * arc + 0.068 * decay(t, 2)
+      hiss = 0.052 * arc
+      lowHz = 74 - 37 * ramp(t / 6)
+    } else if (l.ending === 'family') {
+      rumble = 0.32 * decay(t - 4.85, 4) + 0.87 * decay(t - 6.3, 0.77)
+      bass = 0.14 * decay(t - 4.85, 3) + 0.17 * decay(t - 6.3, 0.82)
+      hiss = 0.056 * decay(t - 4, 2)
+      lowHz = 39
     } else if (l.ending === 'bunker') {
       const seal = decay(t - 0.9, 4)
       rumble = 0.26 * seal + 1.42 * decay(t - 3, 0.64) + 0.32 * decay(t - 6.2, 1.1)

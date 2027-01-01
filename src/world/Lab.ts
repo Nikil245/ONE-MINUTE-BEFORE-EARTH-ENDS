@@ -169,7 +169,7 @@ export function lab(k: Kit) {
         -2.75,
         0.93,
         0.57,
-        readout(i ? 'RADIANT   /   05' : 'SYNC   /   B1', side < 0 ? '60.000 S' : 'NOMINAL'),
+        readout(i ? 'VALE + CHEN' : 'TRIGGER   /   B1', side < 0 ? '60.000 S' : 'IMPACT'),
       )
     b(side * 1.32, 0.69, -2.87, 0.35, 1.38, 0.8, steel)
     b(side * 1.27, 2.14, 5.38, 2.49, 4.24, 0.09, steel)
@@ -188,6 +188,12 @@ export function lab(k: Kit) {
   }
   for (let i = 0; i < 21; i++)
     b(-1.12 + i * 0.11, 1.21, -1.04, 0.071, 0.036, 0.097, i % 4 ? steel : 0x4ceaff, i % 4 === 0)
+  b(-2.09, 1, -1.63, 1.31, 2, 0.39, ink)
+  wall(-2.09, 1, -1.63, 1.31, 2, 0.39)
+  b(-2.09, 1.98, -1.41, 1.26, 0.035, 0.04, amber, true)
+  room.panel(-2.09, 1.53, -1.41, 1.22, 0.74, readout('TIDAL   /   DEFLECTION', 'TRAJECTORY', '#ffd47a'))
+  for (let i = 0; i < 8; i++)
+    b(-2.5 + 0.12 * i, 0.98, -1.39, 0.074, 0.05, 0.06, i === 0 ? amber : steel, i === 0)
   const spin = simulation(room)
   room.seal()
   return { room, spin, feet: V(111, -17.96, -48), exit: V(107, 0.171, -41.93) }

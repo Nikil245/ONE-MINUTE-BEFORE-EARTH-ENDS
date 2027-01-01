@@ -27,6 +27,7 @@ export class Crowd {
   private frames = new Float64Array(40).fill(-Infinity)
   readonly poses: T.DataTexture
   readonly batches: T.InstancedMesh[]
+  private relatives: T.InstancedMesh
   private frame = new T.Object3D()
   private frustum = new T.Frustum()
   private clip = new T.Matrix4()
@@ -45,15 +46,19 @@ export class Crowd {
       return a.play()
     })
     const stride = this.skeleton.bones.length * 4 + 4
-    const data = new Float32Array(stride * 4 * 40)
-    this.poses = new T.DataTexture(data, stride, 40, T.RGBAFormat, T.FloatType)
-    for (let i = 0; i < 40; i++) {
+    const data = new Float32Array(stride * 4 * 43)
+    this.poses = new T.DataTexture(data, stride, 43, T.RGBAFormat, T.FloatType)
+    for (let i = 0; i < 43; i++) {
       const offset = 4 * ((i + 1) * stride - 4)
       ;[shirts, trousers, complexions, hair].forEach((palette, j) => {
         new T.Color(palette[i % palette.length]).toArray(data, offset + j * 4)
       })
       data[offset + 3] = i % 5
       data[offset + 15] = i % 4
+      if (i >= 40) {
+        data[offset + 15] = [2, 0, 1][i - 40]
+        new T.Color(shirts[[1, 0, 10][i - 40]]).toArray(data, offset)
+      }
     }
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide })
     mat.onBeforeCompile = (s) => {
@@ -106,6 +111,12 @@ export class Crowd {
       scene.add(batch)
       return batch
     })
+    const family = this.batches[0].geometry.clone()
+    family.setAttribute('citizen', new T.InstancedBufferAttribute(new Float32Array([40, 41, 42]), 1))
+    this.relatives = new T.InstancedMesh(family, mat, 3)
+    this.relatives.receiveShadow = true
+    this.relatives.frustumCulled = false
+    scene.add(this.relatives)
   }
   private animate(w: Simulation['people'][number], t: number) {
     const { track, id, sit, look } = w
@@ -162,6 +173,9 @@ export class Crowd {
       b.LeftUpLeg.rotateX(-sign * 0.33 * stumble)
       b.RightUpLeg.rotateX(sign * 0.33 * stumble)
     }
+    this.upload(id)
+  }
+  private upload(id: number) {
     this.rig.updateMatrixWorld(true)
     this.skeleton.update()
     const image = this.poses.image
@@ -200,6 +214,55 @@ export class Crowd {
       batch.geometry.attributes.citizen.setX(batch.count, i)
       this.gestures.place(i, f.matrix)
       batch.setMatrixAt(batch.count++, f.matrix)
+    }
+    this.relatives.visible = false
+    if (sim.family && sim.family.group[2].p.distanceToSquared(eye) < 120 ** 2) {
+      this.bounds.center.copy(sim.family.group[2].p).y += 0.8
+      if (this.frustum.intersectsSphere(this.bounds)) {
+        this.relatives.visible = true
+        for (const [i, w] of sim.family.group.entries()) {
+          const t = sim.family.time
+          const run = T.MathUtils.smoothstep(w.track.speed, 1.8, 3.4)
+          const move = T.MathUtils.smoothstep(w.track.speed, 0, 1.35)
+          this.actions.forEach((a, k) => {
+            a.weight = [1 - move, move - run, run, 0][k]
+            a.time =
+              k === 0
+                ? (t + 0.36 * i) % a.getClip().duration
+                : ((w.track.stride + 0.3 * i) % 1) * a.getClip().duration
+          })
+          this.mixer.update(0)
+          const b = this.bones
+          b.Head.rotateX((1 - move) * ([0.1, 0.36, -0.34][i] + 0.055 * Math.sin(t * 5)))
+          b.Head.rotateY((1 - move) * [-0.19, 0.24, -0.51][i] + 0.09 * Math.sin(t * 4))
+          if (i !== 0) {
+            const child = i === 2
+            const partner = sim.family.group[child ? 1 : 2]
+            const target = partner.p.clone().sub(w.p).multiplyScalar(0.5)
+            target.applyAxisAngle(new T.Vector3(0, 1, 0), -w.yaw)
+            target.x /= w.width
+            target.z = (target.z + 0.06) / w.height
+            target.y = 0.82 / w.height
+            const side = target.x < 0 ? 'Right' : 'Left'
+            reach(
+              b[side + 'Arm'],
+              b[side + 'ForeArm'],
+              b[side + 'Hand'],
+              target,
+              new T.Vector3(Math.sign(target.x), -1, -1),
+              0.96,
+            )
+          }
+          this.upload(w.id)
+          const f = this.frame
+          f.position.copy(w.p)
+          f.rotation.y = w.yaw
+          f.scale.set(w.width, w.height, w.height)
+          f.updateMatrix()
+          this.relatives.setMatrixAt(i, f.matrix)
+        }
+        this.relatives.instanceMatrix.needsUpdate = true
+      }
     }
     this.gestures.phones.instanceMatrix.needsUpdate = true
     for (const b of this.batches) {

@@ -1,6 +1,7 @@
+import { possibilities } from './Possibilities'
 import { forget, notes } from '../life/Overheard'
 import { Vector3 } from 'three'
-import { clues, endings, type Clue, type Ending } from '../loop/Endings'
+import { clues, endings, type Clue } from '../loop/Endings'
 import type { Loop } from '../loop/Loop'
 
 const get = (id: string) => document.getElementById(id)!
@@ -13,10 +14,8 @@ function tag(name: string, value: string) {
 export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) {
   const clock = game.clock
   const count = Object.keys(endings).length
-  const sheet = get('journal')
   const leads = get('leads')
   const entries = get('entries')
-  const shelf = get('shelf')
   function track(label: string, x?: number, z?: number) {
     const button = tag('button', label)
     button.onclick = () => {
@@ -34,8 +33,7 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
       ' OF ' +
       count +
       ' ENDINGS'
-    get('percentFound').textContent = Math.round((100 * clock.endings.size) / count) + '%'
-    sheet.style.setProperty('--arc', (360 * clock.endings.size) / count + 'deg')
+    possibilities(game, modal)
     entries.replaceChildren()
     for (const id of Object.keys(clues) as Clue[]) {
       const found = clock.clues.has(id) || (id === '4917' && clock.endings.has('humanity'))
@@ -58,14 +56,6 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
       heard.append(row)
     }
     get('conversations').hidden = !heard.childElementCount
-    shelf.replaceChildren()
-    for (const [i, id] of (['humanity', 'bunker', 'scientist', 'break-loop'] as Ending[]).entries()) {
-      const found = clock.endings.has(id)
-      const row = document.createElement('article')
-      row.append(tag('b', '0' + (i + 1)), tag('strong', found ? endings[id].name : 'Unknown ending'))
-      if (!found) row.className = 'unknown'
-      shelf.append(row)
-    }
     leads.replaceChildren()
     if (!clock.final) {
       track('Main objective')
@@ -87,6 +77,7 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
     get('erase').hidden = true
     get('fresh').hidden = false
     open()
+    modal.scrollTop = 0
   }
   get('fresh').onclick = () => {
     get('fresh').hidden = true
@@ -98,6 +89,7 @@ export function journal(game: Loop, modal: HTMLDialogElement, open: () => void) 
   }
   get('confirmErase').onclick = () => {
     forget()
+    game.story.clear()
     clock.fresh()
     game.pin = undefined
     modal.close()

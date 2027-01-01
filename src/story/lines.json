@@ -1,0 +1,218 @@
+[
+  {
+    "key": "sight",
+    "speaker": "Vale",
+    "text": "What the hell is that?",
+    "voice": "bm_daniel",
+    "speed": 1.08,
+    "offset": 0.0,
+    "duration": 1.34442
+  },
+  {
+    "key": "again",
+    "speaker": "Vale",
+    "text": "Wait... I've lived through this before.",
+    "voice": "bm_daniel",
+    "speed": 1.15,
+    "offset": 1.59442,
+    "duration": 1.83983
+  },
+  {
+    "key": "badge",
+    "speaker": "Vale",
+    "text": "That's me. I worked here?",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 3.68425,
+    "duration": 1.58108
+  },
+  {
+    "key": "lab",
+    "speaker": "Vale",
+    "text": "I created this machine. That's why I keep coming back.",
+    "voice": "bm_daniel",
+    "speed": 1.03,
+    "offset": 5.51533,
+    "duration": 3.29287
+  },
+  {
+    "key": "last",
+    "speaker": "Vale",
+    "text": "This time, I'm going to make it count.",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 9.05821,
+    "duration": 2.16412
+  },
+  {
+    "key": "milo",
+    "speaker": "Milo",
+    "text": "Adrian? You left your badge on my bus. Try lost property.",
+    "voice": "am_michael",
+    "speed": 1.1,
+    "offset": 11.47233,
+    "duration": 3.65479
+  },
+  {
+    "key": "question",
+    "speaker": "Vale",
+    "text": "How do you know my name?",
+    "voice": "bm_daniel",
+    "speed": 1.04,
+    "offset": 15.37712,
+    "duration": 1.51671
+  },
+  {
+    "key": "reply",
+    "speaker": "Milo",
+    "text": "Every night for six years. Last stop, Meridian.",
+    "voice": "am_michael",
+    "speed": 1.08,
+    "offset": 17.14383,
+    "duration": 3.11942
+  },
+  {
+    "key": "tape",
+    "speaker": "Dr. Chen  /  Log 12",
+    "text": "Adrian and I set the anchor to trip on an impact warning.",
+    "voice": "af_alloy",
+    "speed": 1.06,
+    "offset": 20.51325,
+    "duration": 3.53604
+  },
+  {
+    "key": "tape2",
+    "speaker": "Dr. Chen  /  Log 13",
+    "text": "The last minute repeats. He remembers the alarm, but he's forgotten my name.",
+    "voice": "af_alloy",
+    "speed": 1.03,
+    "offset": 24.29929,
+    "duration": 4.35167
+  },
+  {
+    "key": "family",
+    "speaker": "Nora",
+    "text": "Please! The bus never came. Can you get us to the vault?",
+    "voice": "af_heart",
+    "speed": 1.14,
+    "offset": 28.90096,
+    "duration": 2.85237
+  },
+  {
+    "key": "run",
+    "speaker": "Vale",
+    "text": "Stay close. We'll cross together.",
+    "voice": "bm_daniel",
+    "speed": 1.12,
+    "offset": 32.00333,
+    "duration": 1.72833
+  },
+  {
+    "key": "hold",
+    "speaker": "Sam",
+    "text": "Hold my hand, Ellie. Keep running!",
+    "voice": "am_liam",
+    "speed": 1.15,
+    "offset": 33.98167,
+    "duration": 1.82029
+  },
+  {
+    "key": "thanks",
+    "speaker": "Nora",
+    "text": "You came back for us. Thank you.",
+    "voice": "af_heart",
+    "speed": 1.03,
+    "offset": 36.05196,
+    "duration": 1.72392
+  },
+  {
+    "key": "safe",
+    "speaker": "Sam",
+    "text": "It's okay, sweetheart. We're all here.",
+    "voice": "am_liam",
+    "speed": 1.02,
+    "offset": 38.02587,
+    "duration": 2.05175
+  },
+  {
+    "key": "path",
+    "speaker": "Dr. Chen  /  Flight recorder",
+    "text": "One pass won't tell us how fast it spins. Compare this track with the next loop.",
+    "voice": "af_alloy",
+    "speed": 1.08,
+    "offset": 40.32762,
+    "duration": 4.64771
+  },
+  {
+    "key": "sync",
+    "speaker": "Vale",
+    "text": "Same rock. Different angle. We can steer it past us.",
+    "voice": "bm_daniel",
+    "speed": 1.1,
+    "offset": 45.22533,
+    "duration": 2.73692
+  },
+  {
+    "key": "clear",
+    "speaker": "Dr. Chen  /  Control",
+    "text": "It's clear! Adrian, you can come home.",
+    "voice": "af_alloy",
+    "speed": 1.07,
+    "offset": 48.21225,
+    "duration": 2.31575
+  },
+  {
+    "key": "home",
+    "speaker": "Vale",
+    "text": "I remember the way.",
+    "voice": "bm_daniel",
+    "speed": 1,
+    "offset": 50.778,
+    "duration": 1.44033
+  },
+  {
+    "key": "code",
+    "speaker": "Sam",
+    "text": "I've got the door code. North quay, past the towers.",
+    "voice": "am_liam",
+    "speed": 1.14,
+    "offset": 52.46833,
+    "duration": 2.56358
+  },
+  {
+    "key": "warning",
+    "speaker": "Dr. Chen  /  Control",
+    "text": "The anchor's cracked. You'd have to hold it by hand. I can't get you out of there.",
+    "voice": "af_alloy",
+    "speed": 1.11,
+    "offset": 55.28192,
+    "duration": 3.80871
+  },
+  {
+    "key": "promise",
+    "speaker": "Vale",
+    "text": "Tell Ellie I kept my promise. She'll see the stars tonight.",
+    "voice": "bm_daniel",
+    "speed": 0.94,
+    "offset": 59.34063,
+    "duration": 3.34592
+  },
+  {
+    "key": "adrian",
+    "speaker": "Dr. Chen  /  Control",
+    "text": "Adrian? ... Adrian, can you hear me?",
+    "voice": "af_alloy",
+    "speed": 0.92,
+    "offset": 62.93654,
+    "duration": 2.13867
+  },
+  {
+    "key": "stars",
+    "speaker": "Nora",
+    "text": "Look up, Ellie. He did it.",
+    "voice": "af_heart",
+    "speed": 0.96,
+    "offset": 65.32521,
+    "duration": 1.46971
+  }
+]

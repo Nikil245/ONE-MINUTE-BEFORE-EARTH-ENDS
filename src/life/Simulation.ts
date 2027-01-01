@@ -86,6 +86,7 @@ export class Car extends Lane {
 }
 
 export class Simulation {
+  family?: import('../story/Family').Family
   readonly cars = fleet.map((row, id) => new Car(id, row))
   readonly people = Array.from({ length: 40 }, (_, i) =>
     Object.assign(new Walker(i), { track: new Gait(), contact: new Contact() }),
@@ -224,6 +225,7 @@ export class Simulation {
         target = Math.min(target, limit(ahead - margin))
       }
     }
+    if (this.family?.active) target = Math.min(target, limit(this.family.yieldDistance(car) - 4.8))
     if (this.onFoot && this.feet.y > -1) yieldTo(this.feet.x, this.feet.z, 3.6, 1.76, 1)
     const root = this.comet.root
     const a = root.rotation.y

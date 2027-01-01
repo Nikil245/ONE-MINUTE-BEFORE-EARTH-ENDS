@@ -35,13 +35,22 @@ export class Asteroid {
     this.body.visible = false
     scene.add(this.body)
   }
-  sample(time: number, damage: number, flight: number, level: number, smoke: Particles, fire: Particles) {
+  sample(
+    time: number,
+    damage: number,
+    flight: number,
+    level: number,
+    smoke: Particles,
+    fire: Particles,
+    pass = -1,
+  ) {
     const m = this.body,
       p = m.position
+    const turn = s(pass, 0.7, 5.4)
     const win = flight >= 0
     const progress = s(time, 10, 60)
     const dive = s(time, 53, 60)
-    const age = win ? time + flight : time + damage
+    const age = win ? time + flight : time + damage + Math.max(pass, 0)
     const reveal = win ? 1 - s(flight, 4.23, 4.45) : s(time, 10, 14) * (1 - s(damage, 0, 0.47))
     const travel = s(flight, 0, 4.25)
     const radius = T.MathUtils.lerp(8 + 17 * progress + 9 * dive, 26, travel) * reveal
@@ -50,6 +59,13 @@ export class Asteroid {
       170 - 103 * progress - 42 * dive - 38 * damage,
       -494 + 285 * progress + 69 * dive,
     )
+    if (pass >= 0) {
+      // The same mesh and plume follow the orbit continuously. The
+      // incoming tangent sinks towards the skyline before curving away.
+      p.x += pass * pass * 7.8
+      p.y += -11 * pass + 3.45 * pass * pass
+      p.z += pass * 41 - 4.8 * pass * pass
+    }
     if (win) p.lerp(intercept, travel)
     m.visible = radius > 0.01
     if (!m.visible) return
@@ -58,7 +74,7 @@ export class Asteroid {
     m.rotation.set(0.11 * age, 0.154 * age, 0.063 * age)
     const { x, y, z } = p
     // Compression front immediately ahead of the descending body.
-    const compress = win ? 0 : s(time, 55, 60) * (1 - s(damage, 0, 0.2))
+    const compress = win || pass >= 0 ? 0 : s(time, 55, 60) * (1 - s(damage, 0, 0.2))
     if (compress > 0)
       for (let j = 0; j < 74; j++) {
         const a = j * 2.4,
@@ -79,9 +95,9 @@ export class Asteroid {
       const u = ((i + age * 6) % count) / count
       const a = i * 2.39996 + age * 0.65
       const d = radius * (0.28 + u * 0.88)
-      const px = x + radius * u * 4 + Math.cos(a) * d,
-        py = y + radius * (u * 7 + 0.36) + Math.sin(a) * d,
-        pz = z - radius * (u * 6 + 0.55)
+      const px = x + radius * u * (4 - 14 * turn) + Math.cos(a) * d,
+        py = y + radius * (u * (7 - 11 * turn) + 0.36) + Math.sin(a) * d,
+        pz = z - radius * (u * (6 - 8 * turn) + 0.55)
       const heat = (1 - s(u, 0, 0.46)) * (0.5 + seed(i) * 0.92)
       smoke.add(
         px,

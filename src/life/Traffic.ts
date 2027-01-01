@@ -39,6 +39,7 @@ function wheelMaterial(source: T.MeshStandardMaterial) {
 
 export class Traffic {
   private parts: T.InstancedMesh[] = []
+  private familyShadows: T.InstancedMesh
   private shadows: T.InstancedMesh
   private frame = new T.Object3D()
   private colors = palette.map((c) => new T.Color(c))
@@ -66,19 +67,39 @@ export class Traffic {
     })
     this.shadows = new T.InstancedMesh(new T.PlaneGeometry().rotateX(-Math.PI / 2), k.contact, 120)
     this.shadows.frustumCulled = false
-    k.scene.add(this.shadows)
+    this.familyShadows = new T.InstancedMesh(this.shadows.geometry, k.contact, 6)
+    this.familyShadows.frustumCulled = false
+    k.scene.add(this.shadows, this.familyShadows)
   }
-  private shade(x: number, y: number, z: number, a: number, w: number, d: number) {
+  private shade(x: number, y: number, z: number, a: number, w: number, d: number, batch = this.shadows) {
     const f = this.frame
     f.position.set(x, y, z)
     f.rotation.y = a
     f.scale.set(w, 1, d)
     f.updateMatrix()
-    this.shadows.setMatrixAt(this.shadows.count++, f.matrix)
+    batch.setMatrixAt(batch.count++, f.matrix)
   }
   draw(sim: Simulation, eye: T.Vector3, _feet: T.Vector3, _comet: unknown, reduceFlash: boolean) {
     const f = this.frame
     this.shadows.count = 0
+    this.familyShadows.count = 0
+    if (sim.family)
+      for (const w of sim.family.group) {
+        const p = w.p
+        if (p.distanceToSquared(eye) >= 95 ** 2) continue
+        this.shade(p.x, p.y + 0.013, p.z, 0, 1.24 * w.height, 0.96 * w.height, this.familyShadows)
+        if (p.y > 0)
+          this.shade(
+            p.x - 0.36 * w.height,
+            p.y + 0.01,
+            p.z + 1.31 * w.height,
+            -0.265,
+            0.8 * w.width,
+            3.74 * w.height,
+            this.familyShadows,
+          )
+      }
+    this.familyShadows.instanceMatrix.needsUpdate = true
     for (const part of this.parts) part.count = 0
     for (let i = 0; i < sim.carCount; i++) {
       const car = sim.cars[i]
