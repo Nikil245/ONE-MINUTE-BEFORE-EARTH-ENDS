@@ -1,3 +1,4 @@
+import { Opening } from './opening/Opening'
 import { Simulation } from './life/Simulation'
 import { Crowd } from './life/Crowd'
 import { Traffic } from './life/Traffic'
@@ -45,6 +46,7 @@ const prefs = preferences(),
   assets = new Assets(),
   audio = new Ambience()
 let engine: Renderer | undefined, explorer: Explorer | undefined, loop: Loop | undefined
+let opening: Opening | undefined
 let focused = document.hasFocus()
 let then = performance.now()
 function syncPause() {
@@ -82,6 +84,14 @@ function save() {
   get('#audio span').textContent = prefs.sound ? 'Sound on' : 'Sound off'
   get('#audio svg').style.opacity = prefs.sound ? '1' : '.5'
   if (title.hidden) audio.enable(prefs.sound)
+}
+for (const key of ['musicVolume', 'narratorVolume'] as const) {
+  const slider = get<HTMLInputElement>('#' + key)
+  slider.value = String(prefs[key])
+  slider.oninput = () => {
+    prefs[key] = Number(slider.value)
+    save()
+  }
 }
 const volume = get<HTMLInputElement>('#voiceVolume')
 volume.value = String(prefs.voiceVolume)
@@ -143,6 +153,13 @@ document.addEventListener(
 addEventListener(
   'keydown',
   (e) => {
+    if (opening?.active && !modal.open) {
+      if (e.code === 'Tab') {
+        e.preventDefault()
+        openPanel(false)
+      } else opening.key(e)
+      return
+    }
     if (loop?.watching && !modal.open && e.code === 'KeyJ') return
     if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.metaKey) {
       if (modal.open && !get('#journal').hidden) modal.close()
@@ -228,6 +245,16 @@ async function main() {
   showJournal = journal(game, modal, () => openPanel(true))
   get('#openJournal').hidden = false
   const effects = new Aftermath(renderer, k, hero, sky.alarm, prefs)
+  const film = (opening = new Opening(renderer, hero, research, effects, prefs, (watch) => {
+    then = performance.now()
+    control.cinematic = false
+    if (watch) {
+      title.hidden = false
+      audio.enable(false)
+      control.update(0, k.time.value)
+    } else control.reset()
+  }))
+  get('#filmSettings').onclick = () => openPanel(false)
   const tyres = new TyreTrail(renderer.scene)
   let taught = false
   control.onMode = () => {
@@ -272,7 +299,31 @@ async function main() {
       mixer.setTime(k.time.value)
     }
   }
+  function drawCity() {
+    k.lod(camera.position, quality[prefs.preset].range)
+    water(prefs.preset === 'Low')
+    sky.update()
+    signals(life.time)
+    crowd.draw(life, camera, film.active ? film.time : undefined)
+    traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash)
+  }
   function render(dt: number) {
+    if (film.active) {
+      film.update(dt, game.clock.paused)
+      if (film.active) {
+        k.time.value = film.clock.worldTime
+        mixer.setTime(k.time.value)
+        life.advance(film.clock, prefs.preset, 0, film.streetTime)
+        game.family.update()
+        film.draw()
+        drawCity()
+        renderer.draw(hero)
+        effects.restoreCamera()
+        film.restore()
+        return
+      }
+      dt = 0
+    }
     advance(dt)
     if (control.mode === 'walk' && game.clock.elapsed >= 7) hint.hidden = true
     tyres.draw(game.clock.exploring ? game.clock.elapsed : life.time)
@@ -280,12 +331,7 @@ async function main() {
     secrets.sample(renderer)
     game.display(effects.rock.body.visible ? effects.rock.body.position : null, flash)
     map.draw(game, control, hero, camera, prefs.minimap)
-    k.lod(camera.position, quality[prefs.preset].range)
-    water(prefs.preset === 'Low')
-    sky.update()
-    signals(life.time)
-    crowd.draw(life, camera)
-    traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash)
+    drawCity()
     if (prefs.sound) audio.street?.update(life, game.clock, camera.position)
     if (!game.clock.paused) {
       if (game.story.line) audio.voices?.stop()
@@ -394,23 +440,28 @@ async function main() {
     modal.close()
     showJournal?.()
   }
+  get('#watchIntro').onclick = () => startMode(game.clock.storyMode, false, true)
   enter.onclick = () => startMode(false)
   fresh.onclick = () => {
     if (!saved || confirm('Replace your Story progress and Story memories? Classic Mode is unaffected.'))
       startMode(true, true)
   }
   resume.onclick = explore.onclick = () => startMode(true)
-  function startMode(story: boolean, reset = false) {
+  function startMode(story: boolean, reset = false, watch = false) {
     if (title.hidden) return
     book(story, reset)
     title.hidden = true
     audio.enable(prefs.sound)
     then = performance.now()
-    control.start()
+    if (watch || reset) {
+      control.cinematic = true
+      film.start(audio.context, watch)
+    } else control.start()
   }
   if (import.meta.env.DEV)
     Object.assign(window, {
       review: {
+        film,
         life,
         crowd,
         traffic,
@@ -435,6 +486,7 @@ async function main() {
       },
     })
   function dispose() {
+    film.mix.stop()
     events.abort()
     cancelAnimationFrame(handle)
     mixer.stopAllAction()

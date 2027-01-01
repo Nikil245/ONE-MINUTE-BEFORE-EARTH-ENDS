@@ -60,6 +60,7 @@
               Classic Mode <svg viewBox="0 0 28 20"><path d="M1 10h24M16 1l9 9-9 9" /></svg>
             </button>
             <button id="explore" disabled>Free Exploration</button>
+            <button id="watchIntro">▷ &nbsp; Watch Introduction</button>
           </nav>
         </div>
       </section>
@@ -79,6 +80,10 @@
         <button id="openJournal" hidden>Discovery Journal <span id="found"></span></button>
       </footer>
     </main>
+    <section id="film" aria-label="Opening cinematic" hidden>
+      <canvas id="titles"></canvas>
+      <div id="transport"><button id="filmPause">Pause</button><button id="filmSettings">Settings</button><button id="filmSkip">Skip &nbsp; / &nbsp; Space</button></div>
+    </section>
     <div id="skip" hidden><kbd>Space</kbd> Skip intro</div>
     <div id="hint" hidden></div>
     <div id="interact" hidden><kbd>E</kbd> <span></span></div>
@@ -224,6 +229,8 @@
           >Voice volume
           <input id="voiceVolume" aria-label="Voice volume" type="range" min="0" max="1" step=".05"
         /></label>
+        <label>Intro music <input id="musicVolume" type="range" min="0" max="1" step=".05" /></label>
+        <label>Intro narration <input id="narratorVolume" type="range" min="0" max="1" step=".05" /></label>
         <label>Subtitles <input id="subtitles" type="checkbox" /></label>
         <label>Minimap <input id="minimap" type="checkbox" /></label>
         <label>Reduce camera shake <input id="reduceShake" type="checkbox" /></label>

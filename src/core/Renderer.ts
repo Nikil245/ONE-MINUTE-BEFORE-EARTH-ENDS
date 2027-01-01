@@ -32,6 +32,8 @@ export class Renderer {
       tDiffuse: { value: null },
       zBuffer: { value: null },
       quality: { value: 1 },
+      film: { value: 0 },
+      focalDistance: { value: 0 },
       player: { value: false },
       playerDepth: { value: null },
       viewToSun: { value: new T.Matrix4() },
@@ -125,6 +127,10 @@ export class Renderer {
       .multiply(this.camera.matrixWorld)
     uniforms.leftFoot.value.set(0, -0.091, 0.057).applyMatrix4(hero.left.matrixWorld)
     uniforms.rightFoot.value.set(0, -0.091, 0.057).applyMatrix4(hero.right.matrixWorld)
+  }
+  focusFilm(distance: number, active: boolean) {
+    this.contact.uniforms.film.value = Number(active)
+    this.contact.uniforms.focalDistance.value = distance
   }
   draw(hero?: Character) {
     const p = this.camera.position

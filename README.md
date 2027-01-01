@@ -4,6 +4,10 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
+**Phase 10 • One minute before Earth ends.** Select **New Story** to watch the 45-second opening before the playable prologue. **Watch Introduction** plays it from the title screen and returns there without changing a save. Press **P** to pause or resume, **Space** or **Escape** to skip, and **Tab** for settings. Intro music and narration have their own volume sliders. The minute begins after the prologue card closes.
+
+[Watch the opening with sound](docs/recordings/phase-10-intro.mp4) · [Opening gallery and verification](docs/PHASE_10_PROGRESS.md)
+
 **Phase 9 • Story campaign.** Choose **New Story** for a prologue and seven connected chapters. The first impact is part of the story. Each new chapter opens with a short introduction. Press **Space** to skip it. You still have the full minute. **J** opens the chapter timeline, current requirements, memories and unlocked cinematics. The gold marker and minimap update as you make discoveries.
 
 **Continue Story** starts the current chapter from the park with your knowledge intact. Failed attempts have no limit. After the credits, **Free Exploration** opens the surviving city without a countdown. **Classic Mode** keeps your previous saves and all seven nonlinear routes. You can switch between the two collections in the title-screen Journal. New Story replaces only Story progress after confirmation.
@@ -54,7 +58,7 @@ Open [localhost on port 5173](http://localhost:5173/) and choose **New Story**, 
 
 | Control | Action |
 | --- | --- |
-| Enter | Start the highlighted mode or skip intro |
+| Enter | Start the highlighted mode or skip the city fly-in |
 | Space | Skip intro or jump when grounded |
 | W A S D | Jog relative to the camera |
 | Ctrl or C + W A S D | Hold for a precision walk. Use C if your browser reserves Ctrl+W to close the tab. |

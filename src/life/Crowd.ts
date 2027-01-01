@@ -182,7 +182,7 @@ export class Crowd {
     ;(image.data as Float32Array).set(this.skeleton.boneMatrices, 4 * image.width * id)
     this.poses.needsUpdate = true
   }
-  draw(sim: Simulation, camera: T.PerspectiveCamera) {
+  draw(sim: Simulation, camera: T.PerspectiveCamera, shotTime?: number) {
     const eye = camera.position
     camera.updateMatrixWorld()
     this.frustum.setFromProjectionMatrix(
@@ -221,7 +221,7 @@ export class Crowd {
       if (this.frustum.intersectsSphere(this.bounds)) {
         this.relatives.visible = true
         for (const [i, w] of sim.family.group.entries()) {
-          const t = sim.family.time
+          const t = shotTime ?? sim.family.time
           const run = T.MathUtils.smoothstep(w.track.speed, 1.8, 3.4)
           const move = T.MathUtils.smoothstep(w.track.speed, 0, 1.35)
           this.actions.forEach((a, k) => {

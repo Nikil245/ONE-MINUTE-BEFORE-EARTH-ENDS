@@ -29,6 +29,8 @@ export interface Preferences {
   preset: Preset
   sensitivity: number
   sound: boolean
+  musicVolume: number
+  narratorVolume: number
   voiceVolume: number
   subtitles: boolean
   minimap: boolean
@@ -40,6 +42,8 @@ export function preferences(): Preferences {
     preset: 'High',
     sensitivity: 1,
     sound: true,
+    musicVolume: 0.8,
+    narratorVolume: 1,
     voiceVolume: 0.85,
     subtitles: true,
     minimap: true,
@@ -58,6 +62,12 @@ export function preferences(): Preferences {
       return {
         ...defaults,
         ...p,
+        musicVolume: Number.isFinite(p.musicVolume)
+          ? Math.max(0, Math.min(1, p.musicVolume))
+          : defaults.musicVolume,
+        narratorVolume: Number.isFinite(p.narratorVolume)
+          ? Math.max(0, Math.min(1, p.narratorVolume))
+          : defaults.narratorVolume,
         voiceVolume: Number.isFinite(p.voiceVolume)
           ? Math.min(1, Math.max(0, p.voiceVolume))
           : defaults.voiceVolume,

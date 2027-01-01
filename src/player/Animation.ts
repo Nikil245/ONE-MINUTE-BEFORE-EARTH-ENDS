@@ -57,6 +57,13 @@ export class Animation {
     this.strides.SPRINT = this.actions.SPRINT.getClip().duration * controls.sprint
     this.reset()
   }
+  film(t: number, running: boolean) {
+    const { IDLE, SPRINT } = this.actions
+    IDLE.weight = Number(!running)
+    SPRINT.weight = Number(running)
+    SPRINT.time = t % SPRINT.getClip().duration
+    this.intro(t)
+  }
   intro(elapsed: number) {
     // Arrive at the same breathing phase as a skip or reset.
     const idle = this.actions.IDLE

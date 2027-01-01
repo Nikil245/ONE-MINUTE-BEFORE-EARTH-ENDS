@@ -18,6 +18,9 @@ export class Ambience {
   private noise?: AudioBuffer
   private enabled = false
   private audio?: AudioContext
+  get context() {
+    return this.audio!
+  }
   private spray?: GainNode
   private surf?: GainNode
   private paused = false

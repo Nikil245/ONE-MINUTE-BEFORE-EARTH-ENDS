@@ -1145,3 +1145,42 @@ body:has(#chapterCard:not([hidden])) #hint {
     margin-right: 0.4em;
   }
 }
+#modes #watchIntro {
+  grid-column: 1/-1;
+  height: clamp(32px, 5vh, 51px);
+  color: var(--gold);
+  background: #080e16c4;
+}
+#modes #watchIntro:hover {
+  color: white;
+  border-color: var(--gold);
+}
+#film,
+#titles {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#transport {
+  position: absolute;
+  right: 3vw;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: 10vh;
+  gap: 2vw;
+  pointer-events: auto;
+}
+#transport button {
+  padding: 8px 3px;
+  color: #eee5d9;
+  font-size: clamp(11px, 1vw, 16px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#transport button:hover,
+#transport #filmSkip {
+  color: var(--gold);
+}

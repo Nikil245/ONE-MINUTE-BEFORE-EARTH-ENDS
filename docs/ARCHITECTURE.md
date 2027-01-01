@@ -144,3 +144,11 @@ The Classic keys stay unchanged. Story uses `t60.campaign.v1`, `t60.story.memori
 `Loop` advances the chapter cue separately while the gameplay clock is held. `Secrets` resolves the current step into the shared HUD and map pin. `Journal` shows a timeline in Story and keeps manual lead selection in Classic. Replay borrows the camera and suspends active narration. Impact playback stops before respawn to avoid granting a loop.
 
 The Story finale reuses the shutdown, terrace, family and crowd rigs. Free Exploration keeps the gameplay controllers running with zero asteroid approach. `life/Simulation.ts` carries the latest path, gait and contact samples into the start of each 18-second traffic signal cycle, bounding history without restarting the routes.
+
+## Phase 10 opening
+
+`opening/Opening.ts` samples a separate, storage-free Timeline. The campaign remains at intro throughout the film. The same crowd, traffic, character, destruction, laboratory, sky and interceptor renderers serve gameplay and cinematic shots. Selected street shots sample a shorter span of the existing movement history to keep walking speeds independent from the accelerated asteroid approach. A depth-dependent blur uses the contact pass depth texture for selected close shots on High. The film restores the original postprocessing settings on exit.
+
+`opening/Mix.ts` loads two same-origin Opus tracks when playback is requested and schedules them on the existing audio context. Both start at the same offset. Pause, mute and seeking stop the current sources. Resume creates fresh sources at the presentation time. `opening/Titles.ts` draws the letterbox, titles and captions on a transparent canvas. The capture script composites that layer with the actual WebGL frames before encoding. Playback controls stay in the browser DOM.
+
+New Story resets only the Story save, then plays the opening. Finish and skip both call the existing player reset and prologue briefing. Watch Introduction returns to the menu without starting a loop. Continue, Classic and exploration keep their original fly-in.

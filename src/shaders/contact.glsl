@@ -3,6 +3,8 @@ uniform sampler2D zBuffer;
 uniform vec2 scale;
 uniform vec2 clipRange;
 uniform float quality;
+uniform float film;
+uniform float focalDistance;
 uniform bool player;
 uniform sampler2D playerDepth;
 uniform mat4 viewToSun;
@@ -52,6 +54,24 @@ void main(){
       shadow+=facing*(1.-smoothstep(.08,1.,d/radius));
     }
     shadow*=1.-smoothstep(105.,185.,-p.z);
+  }
+  if(film>.5){
+    // Small depth-gated disc blur keeps the foreground silhouette in focus.
+    float coc=smoothstep(.42,3.,abs(-p.z-focalDistance));
+    if(focalDistance>0. && coc>.01 && quality>.5){
+      vec2 dir=vec2(.003,0.);
+      float weight=1.;
+      for(int i=0;i<12;i++){
+        dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+        vec2 at=vUv+coc*dir*vec2(scale.y/scale.x,1.)*sqrt(float(i+1)/6.);
+        float w=smoothstep(.4,1.4,abs(-viewPosition(at).z-focalDistance));
+        color+=texture2D(tDiffuse,at).rgb*w;
+        weight+=w;
+      }
+      color/=weight;
+    }
+    float y=dot(color,vec3(.21,.72,.07));
+    color=mix(vec3(y),color,1.055)*vec3(1.055,1.01,.97)+vec3(.001,.005,.011)*exp(-4.*y);
   }
   color*=exp(-shadow*.244);
   if(player) color*=playerShadow(p,n);

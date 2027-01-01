@@ -55,8 +55,8 @@ export class Timeline {
   allows(action: string) {
     return permits(this.chapter, action)
   }
-  constructor() {
-    this.load(false)
+  constructor(restore = true) {
+    if (restore) this.load(false)
   }
   load(story: boolean, reset = false) {
     if (this.phase !== 'intro') return

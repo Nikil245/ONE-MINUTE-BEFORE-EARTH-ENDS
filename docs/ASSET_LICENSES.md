@@ -83,3 +83,9 @@ I inspected the three existing project game captures used in `src/world/Lab.ts`.
 ## Phase 9
 
 The [cue sheet](../src/story/lines.json) and `public/story.ogg` now contain 32 original lines (100.647 seconds including separators and encoder padding). The eight new chapter cues use Vale’s existing `bm_daniel` preset and the same local Apache 2.0 Kokoro pipeline described above. The first 24 clips were repacked from cached audio. The [screenshots](screenshots/phase-9/) are local gameplay captures. No music, reference footage or third-party game assets were added.
+
+## Phase 10
+
+- `public/opening-voice.ogg` contains the ten [narration cues](../src/opening/cues.json) from the supplied opening script. The existing local Kokoro.js and Kokoro 82M ONNX pipeline credited under Phase 7 rendered the `am_onyx` narrator. Vale retains `bm_daniel`. The [Apache 2.0 notice](../public/licenses/Apache-2.0.txt) remains bundled. FFmpeg trimmed pauses, adjusted pacing and normalized the speech before assembly at 48 kHz.
+- `public/opening-score.ogg` is an original instrumental cue generated for T−60 with OpenAI Sound. The stereo mix includes locally synthesized fountain and wind noise, phone alerts, pulses, impact and launch effects. Gain automation lowers the accompaniment under the spoken lines. No external recording or music sample was imported.
+- [Opening film](recordings/phase-10-intro.mp4) and [stills](screenshots/phase-10/) use the local game renderer, existing assets and fonts. The Gemini video informed composition only. The runtime downloads the two Opus tracks on first playback. The exported film stays outside the production bundle.

@@ -326,18 +326,20 @@ export class Simulation {
     }
     this.place(i, i > 0)
   }
-  advance(clock: Timeline, preset: Preset, intro: number) {
+  advance(clock: Timeline, preset: Preset, intro: number, shotTime?: number) {
     ;[this.count, this.carCount] = population[preset]
     if (clock.exploring) while (this.cycle < Math.floor(clock.elapsed / 18)) this.nextCycle()
-    const time = clock.exploring
-      ? clock.elapsed % 18
-      : clock.finale && clock.elapsed >= 10
-        ? clock.elapsed - 10
-        : clock.phase === 'intro'
-          ? intro - 8
-          : clock.phase === 'victory'
-            ? clock.launchTime
-            : clock.approach
+    const time =
+      shotTime ??
+      (clock.exploring
+        ? clock.elapsed % 18
+        : clock.finale && clock.elapsed >= 10
+          ? clock.elapsed - 10
+          : clock.phase === 'intro'
+            ? intro - 8
+            : clock.phase === 'victory'
+              ? clock.launchTime
+              : clock.approach)
     const tick = Math.min(60 * hz, time * hz)
     if (clock.number !== this.loop || (time < this.time && clock.phase !== 'rewinding') || time === 0) {
       this.last = 0
