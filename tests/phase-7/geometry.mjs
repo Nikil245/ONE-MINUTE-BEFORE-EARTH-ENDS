@@ -42,7 +42,7 @@ try {
     for (const dt of [0, 59, 1.5, 3.1, 6.4, 2]) render(dt)
     clock.discover()
     if (!clock.launch()) throw Error('Warm-up launch failed')
-    render(9)
+    render(clock.duration)
     replay()
     const before = registered()
     const baseline = count()
@@ -57,7 +57,7 @@ try {
         throw Error('New geometries do not match the original interceptor')
       samples.push(count())
       render(3)
-      render(4)
+      render(clock.duration - clock.elapsed)
       replay()
       if (count() !== samples.at(-1)) throw Error('Geometry count changed after replay')
     }

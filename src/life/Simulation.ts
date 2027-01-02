@@ -102,6 +102,7 @@ export class Simulation {
   count = 0
   time = 0
   impact = 0
+  private prior = { x: 0, z: 0, dx: 0, dz: 0 }
   private last = 0
   private loop = 0
   private cycle = 0
@@ -147,7 +148,13 @@ export class Simulation {
     for (const car of this.cars) {
       const c = car.contact,
         m = car.motion
-      const prior = { x: car.x, z: car.z, dx: car.dx, dz: car.dz }
+      const prior = this.prior
+      if (step) {
+        prior.x = car.x
+        prior.z = car.z
+        prior.dx = car.dx
+        prior.dz = car.dz
+      }
       const ox = c.x,
         oz = c.z,
         angle = c.yaw
@@ -319,7 +326,8 @@ export class Simulation {
     // A shunted kerbside car can now occupy the lane. Reserve the
     // opposing lane just as for a stopped Comet, then return to centre.
     if (this.street) {
-      for (const [i, p] of this.street.parking.entries()) {
+      for (let i = 0; i < this.street.parking.length; i++) {
+        const p = this.street.parking[i]
         if (!p.displaced) continue
         const b = p.body,
           cosine = Math.abs(dx * b.dx + dz * b.dz),
@@ -436,8 +444,8 @@ export class Simulation {
       shotTime ??
       (clock.exploring
         ? clock.elapsed % 18
-        : clock.finale && clock.elapsed >= 10
-          ? clock.elapsed - 10
+        : clock.finale && clock.sceneTime >= 10
+          ? clock.sceneTime - 10
           : clock.phase === 'intro'
             ? intro - 8
             : clock.phase === 'victory'

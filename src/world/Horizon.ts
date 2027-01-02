@@ -18,7 +18,8 @@ export function atmosphere(k: Kit) {
   field.minFilter = field.magFilter = T.LinearFilter
   field.wrapS = field.wrapT = T.RepeatWrapping
   field.needsUpdate = true
-  const alarm = { value: 0 }
+  const alarm = { value: 0 },
+    burst = { value: 0 }
   const dome = new T.Mesh(
     new T.SphereGeometry(1020, 32, 24),
     new T.ShaderMaterial({
@@ -28,6 +29,7 @@ export function atmosphere(k: Kit) {
         clock: k.time,
         field: { value: field },
         alarm,
+        burst,
         sun: { value: V(0.248, 0.285, -1).normalize() },
       },
       vertexShader: `varying vec3 ray;
@@ -151,6 +153,7 @@ export function atmosphere(k: Kit) {
   k.scene.add(motes)
   return {
     alarm,
+    burst,
     update() {
       motes.rotation.y = k.time.value * 0.019
       motes.position.y = 2 + Math.sin(k.time.value * 0.62)
@@ -242,6 +245,9 @@ export function waterfront(k: Kit, s: Surfaces, plants: Planting) {
   let refresh = 0,
     last = -1
   let cheap = false
+  // The default sphere of this 1.42 km plane intersects even upward shots.
+  // Cull against the actual finite surface before submitting a mirror view.
+  const surface = new T.Box3(V(-710, -1.47, -710), V(710, -1.45, 710))
   ocean.onBeforeRender = function (...args) {
     const eye = args[2].position
     if (
@@ -296,7 +302,8 @@ export function waterfront(k: Kit, s: Surfaces, plants: Planting) {
       }
     })
   bridge(k)
-  return (low: boolean) => {
+  return (low: boolean, view: T.Frustum) => {
+    ocean.visible = view.intersectsBox(surface)
     cheap = low
     ocean.material.uniforms.time.value = k.time.value * 0.32
   }

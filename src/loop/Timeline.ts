@@ -1,8 +1,9 @@
+import { epilogueDelay, rescueDuration } from './Interception'
 import { campaignKey, chapters, permits } from './Campaign'
 import { clues, endings, type Clue, type Ending } from './Endings'
 // Seconds of active simulation. A frame that crosses a boundary contributes
 // only its unused portion to the next shot.
-export const lengths = { playing: 60, impact: 3.6, rewinding: 6.4, respawning: 2, victory: 8 }
+export const lengths = { playing: 60, impact: 3.6, rewinding: 6.4, respawning: 2, victory: rescueDuration }
 export type Phase = 'intro' | keyof typeof lengths
 function ease(time: number, start: number, end: number) {
   const u = Math.max(0, Math.min(1, (time - start) / (end - start)))
@@ -45,6 +46,12 @@ export class Timeline {
   chapter = -1
   get storyMode() {
     return this.chapter >= 0
+  }
+  get intercepting() {
+    return this.phase === 'victory' && (this.ending === 'humanity' || this.ending === 'break-loop')
+  }
+  get sceneTime() {
+    return this.ending === 'break-loop' ? this.elapsed - epilogueDelay : this.elapsed
   }
   get finale() {
     return this.storyMode && this.ending === 'break-loop'
@@ -94,7 +101,12 @@ export class Timeline {
         }
         this.pending = !!saved.pending && this.chapter < chapters.length
       }
-      if (saved && saved.version === undefined && Array.isArray(saved.clues) && Array.isArray(saved.endings))
+      if (
+        saved &&
+        saved.version === undefined &&
+        Array.isArray(saved.clues) &&
+        Array.isArray(saved.endings)
+      )
         this.save()
     } catch {
       /* Play in memory without storage. */
@@ -152,7 +164,9 @@ export class Timeline {
         if (this.ending === 'sacrifice') return this.launchTime * (1 - ease(this.elapsed, 6, 11))
         if (this.ending === 'second') return this.launchTime * (1 - ease(this.elapsed, 2, 7))
         if (this.ending === 'bunker') return 60
-        return Math.max(this.launchTime, 36) * (1 - ease(this.elapsed, 4.45, 6.4))
+        if (this.ending === 'family')
+          return Math.max(this.launchTime, 36) * (1 - ease(this.elapsed, 4.45, 6.4))
+        return Math.max(this.launchTime, 36) * (1 - ease(this.elapsed, 6, 10))
       case 'playing':
         return this.elapsed
       default:
@@ -172,7 +186,7 @@ export class Timeline {
     return this.clues.has('4917')
   }
   get duration() {
-    if (this.finale) return 23
+    if (this.finale) return 23 + epilogueDelay
     return this.ending ? endings[this.ending].duration : lengths.victory
   }
   get failed() {

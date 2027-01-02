@@ -1,3 +1,4 @@
+import { peaceTime, rescueDuration } from './Interception'
 import { reach } from '../player/reach'
 import { Assembly, steel, ink } from '../world/Sublevel'
 import * as T from 'three'
@@ -279,7 +280,7 @@ export class Secrets {
   }
   sample(r: Renderer) {
     const l = this.game.clock,
-      t = l.elapsed
+      t = l.sceneTime
     const active = l.phase === 'playing'
     if (active && l.storyMode) this.guide()
     this.site.arm.rotation.z = 1.49 * s(t - this.gate, 0, 0.69)
@@ -289,15 +290,22 @@ export class Secrets {
     const scientist = l.ending === 'scientist'
     const lab = this.research.room
     const ending = l.ending === 'break-loop'
-    this.terrace.visible = ending && t >= 10
+    const relief =
+      l.intercepting && l.elapsed >= peaceTime && (l.elapsed < rescueDuration || l.ending === 'humanity')
+    this.terrace.visible = relief || (ending && t >= 10)
     if (this.terrace.visible) {
-      const u = s(t, 10, 15)
+      const u = relief ? s(l.elapsed, 9.7, 12.6) : s(t, 10, 15)
       this.hero.root.visible = true
       this.hero.motion.reset()
-      this.hero.motion.intro(t)
+      this.hero.motion.intro(relief ? l.elapsed : t)
       this.hero.place(this.terrace.position, Math.PI - 0.12)
-      r.camera.position.set(-5.73 + u * 1.74, 20.49 + u * 1.41, 39.88 + u * 2.01)
-      r.camera.lookAt(-3.68, 20.41 - u * 0.72, 36.5)
+      if (relief) {
+        r.camera.position.set(-2.6 - u * 1.01, 20.34 + 0.72 * u, 39.04 + 1.95 * u)
+        r.camera.lookAt(-4.84, 20.82 - 0.32 * u, 36.8)
+      } else {
+        r.camera.position.set(-5.73 + u * 1.74, 20.49 + u * 1.41, 39.88 + u * 2.01)
+        r.camera.lookAt(-3.68, 20.41 - u * 0.72, 36.5)
+      }
       r.sun.intensity = 5.42 + 0.8 * u
     }
     const fade = ending && t >= 6.45 && t < 10

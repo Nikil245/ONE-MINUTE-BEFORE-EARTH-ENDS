@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { contactTime } from './Interception'
+import { intercept, type Asteroid } from './Asteroid'
+import { detonate } from './Detonation'
 import { seed, type Particles } from './Particles'
 const { smoothstep: s } = T.MathUtils
 const up = new T.Vector3(0, 1, 0)
@@ -13,6 +16,8 @@ export class Interceptor {
     new T.Vector3(-19, 146, -235),
   )
   private point = new T.Vector3()
+  readonly nose = new T.Vector3()
+  readonly exhaust = new T.Vector3()
   private target = new T.Vector3()
   constructor(scene: T.Scene) {
     for (const side of [-1, 1]) {
@@ -64,88 +69,136 @@ export class Interceptor {
     this.hull.visible = false
     scene.add(this.hull)
   }
-  sample(t: number, c: T.PerspectiveCamera, level: number, smoke: Particles, fire: Particles) {
-    const slide = 0.025 + 2.27 * s(t, 0, 0.4)
-    this.doors.forEach((door, i) =>
-      door.position.set(this.origin.x + (i ? slide : -slide), 0.64, this.origin.z),
-    )
-    this.hull.visible = t >= 0.4 && t < 4.3
+  aim(rock: Asteroid, launch: number) {
+    this.track.v2.copy(rock.target(launch, this.track.v1))
+  }
+  sample(
+    t: number,
+    c: T.PerspectiveCamera,
+    level: number,
+    smoke: Particles,
+    fire: Particles,
+    gain: number,
+  ) {
+    const slide = 0.025 + 3.55 * s(t, 0, 0.51)
+    this.doors.forEach((door, i) => (door.position.x = this.origin.x + (i ? slide : -slide)))
+    this.hull.visible = t >= 0.42 && t <= contactTime + 0.04
     if (t < 0) return
-    c.fov = 56
-    c.updateProjectionMatrix()
-    const dt = t - 4.3
-    const u = Math.min(1, (Math.max(0, t - 0.4) / 3.9) ** 2.12)
-    const p = this.track.getPoint(u, this.hull.position)
-    p.y -= 5.1 * (1 - s(t, 0.4, 1.05))
+    const hit = this.track.v2
+    // Ease into slow motion over the last 0.8 seconds. The curve tracks the
+    // actual tip, not the centre of the interceptor.
+    const remaining = Math.max(0, contactTime - t)
+    const slowed = remaining < 0.8 ? 0.16 * remaining + 0.525 * remaining * remaining : remaining - 0.336
+    const u = Math.max(0, 1 - slowed / (contactTime - 0.336 - 0.42)) ** 2
+    const nose = this.track.getPoint(u, this.nose)
     const dir = this.direction
       .copy(this.track.v1)
       .sub(this.origin)
-      .lerp(this.point.subVectors(this.track.v2, this.track.v1), u)
+      .lerp(this.point.subVectors(hit, this.track.v1), u)
       .normalize()
+    this.hull.position.copy(nose).addScaledVector(dir, -5.13)
     this.hull.quaternion.setFromUnitVectors(up, dir)
-    for (let i = 0; i < 48 * level; i++) {
-      const f = i / (48 * level)
-      const pos = this.track.getPoint(u * f, this.point)
-      const a = seed(i) * 6.28
-      const d = (1 - f) * 2.2
-      smoke.add(
-        pos.x + d * Math.sin(a),
-        pos.y - 4,
-        pos.z + d * Math.cos(a),
-        3 + 9 * (1 - f),
-        0.8,
-        0.69,
-        0.59,
-        0.6 * s(t, 0.4, 0.82) * (1 - s(dt, 0, 1.48)),
-        a + t * 0.2,
-      )
-    }
-    if (dt < 0) {
-      if (t >= 0.4)
-        for (let j = 0; j < 12; j++) {
-          const v = this.point.copy(p).addScaledVector(dir, -4 - j * 0.52)
-          fire.add(v.x, v.y, v.z, 4 + j * 0.18, 8, 3.7 - j * 0.25, 1.2 - j * 0.1, 1 - j / 12)
+    this.exhaust.copy(nose).addScaledVector(dir, -9.04)
+    const fade = 1 - s(t, contactTime, 7.1)
+    if (fade && t > 0.36) {
+      for (let i = 0; i < level * 32; i++) {
+        const a = i * 2.4,
+          f = seed(i),
+          age = Math.max(0, t - 0.39 - f * 0.41)
+        const r = (1.6 + f * 9) * s(age, 0, 0.72)
+        smoke.add(
+          this.origin.x + Math.cos(a) * r,
+          0.94 + age * (1 + seed(i + 33) * 3),
+          this.origin.z + Math.sin(a) * r,
+          (3 + f * 8) * s(age, 0, 0.4),
+          0.83 + gain * (1 - s(age, 0.1, 0.75)),
+          0.71,
+          0.58,
+          0.79 * (1 - s(age, 0.53, 3.8)),
+          a + age * 0.68,
+        )
+      }
+      for (let i = 0; i < level * 70; i++) {
+        const f = i / (level * 70)
+        const v = this.track.getPoint(Math.max(0, u - 0.03) * f, this.point)
+        const a = i * 2.4,
+          d = (1 - f) * 2.1
+        smoke.add(
+          v.x + d * Math.sin(a),
+          v.y - 3.5 * (1 - f),
+          v.z + d * Math.cos(a),
+          2.2 + 10 * (1 - f),
+          0.79,
+          0.65,
+          0.53,
+          0.48 * fade * s(t, 0.68, 1.23),
+          a + t * 0.15,
+        )
+      }
+      if (t < contactTime + 0.04) {
+        const intensity = s(t, 0.7, 1.1) * gain
+        for (let j = 0; j < 23; j++) {
+          const v = this.point.copy(this.exhaust).addScaledVector(dir, -j * 0.55)
+          const h = 1 - j / 23
+          fire.add(
+            v.x,
+            v.y,
+            v.z,
+            1.5 + j * 0.18,
+            10,
+            1.24 + 4 * h * h,
+            0.28 + 2 * h ** 4,
+            h * intensity * s(v.y, 0.95, 2.5),
+          )
         }
-    } else {
-      fire.add(p.x, p.y, p.z, 133 + dt * 68, 12, 4, 1.12, 1 - s(dt, 0.06, 0.83))
-      for (let j = 0; j < 85 * level; j++) {
-        const a = j * 2.4,
-          rad = dt * (17 + seed(j) * 60)
-        const x = p.x + Math.sin(a) * rad,
-          y = p.y + Math.cos(a) * rad - 12 * dt * dt,
-          z = p.z + (seed(j + 8) - 0.5) * rad
-        const fade = 1 - s(dt, 0.3, 1.31 + seed(j + 5) * 1.21)
-        fire.add(x, y, z, 3 + seed(j + 2) * 10, 8, 2.9, 0.36, fade)
-        smoke.add(x, y, z, 3 + dt * 5, 2.1, 0.41, 0.03, 0.45 * fade, a + dt)
-        if (j % 3 === 0)
-          for (let i = 1; i <= 6; i++) {
-            const length = i * dt * 1.54
-            fire.add(
-              x - length * Math.sin(a),
-              y - length * Math.cos(a),
-              z,
-              6 - i * 0.78,
-              6,
-              1.21,
-              0.042,
-              fade,
-            )
-          }
+        const p = this.exhaust
+        fire.add(p.x, p.y, p.z, 9, 5, 1.6, 0.26, 0.42 * intensity * s(p.y, 1.4, 4))
+        // Keep the ignition glow above the pad. A single large upright
+        // sprite would intersect the concrete and cut a line through the flame.
+        const ignition = gain * s(t, 0.38, 0.57) * (1 - s(t, 0.9, 1.68))
+        for (let i = 0; i < 15; i++) {
+          const a = i * 2.4,
+            d = 0.36 + 0.16 * i
+          fire.add(
+            this.origin.x + d * Math.cos(a),
+            1.64 + 0.5 * seed(i),
+            this.origin.z + d * Math.sin(a),
+            3.3,
+            8,
+            2.6,
+            0.42,
+            ignition * (0.72 + 0.28 * Math.sin(i + t * 24)),
+          )
+        }
       }
     }
-    // Launch close-up, then follow the arc from over the bay.
+    detonate(t, hit, level, smoke, fire, gain)
+    const camera = c.position
     if (t < 2) {
-      c.position.set(-94, 7 + t * 6, -39)
-      this.target.copy(p)
-      this.target.y = Math.max(4, p.y)
-    } else if (t < 6.45) {
-      const open = s(t, 2.28, 4.16)
-      c.position.set(p.x - 42 - 124 * open, p.y + 7 - 19 * open, p.z + 15 + 74 * open)
-      this.target.copy(p).lerp(this.track.v2, 0.35 * open)
+      c.fov = 64
+      camera.set(-93.5 - t, 11.5 + t * 1.2, -43.65 + 4.5 * s(t, 0, 1.55))
+      this.target.copy(this.hull.position)
+      this.target.y = Math.max(2.3, this.target.y + 0.55)
+    } else if (t < 4.59) {
+      const w = s(t, 2, 4.59)
+      c.fov = 60 - 6 * w
+      camera.copy(nose).addScaledVector(dir, -20 - 7 * w)
+      camera.x -= 7 + 10 * w
+      camera.y += 5 + 4 * w
+      this.target.copy(nose).lerp(intercept, 0.075 + 0.28 * w)
+    } else if (t < 8) {
+      const slow = s(t, 4.59, 5.9),
+        open = s(t, 5.92, 8.12)
+      camera.set(-102 + slow * 8 - open * 70, 161 - 18 * slow + 35 * open, -162 - 14 * slow + 131 * open)
+      this.target.copy(intercept).lerp(hit, 0.72 - 0.39 * slow - 0.33 * open)
+      c.fov = 49 - 10 * slow + 24 * open
     } else {
-      c.position.set(0.6, 35 - (t - 6.45) * 6, 57)
-      this.target.set(0, 13, -60)
+      const w = s(t, 7.69, 10.7)
+      camera.set(41 - 21 * w, 57 - 23 * w, 17 + 21 * w)
+      this.target.set(-10, 123 - 77 * w, -184)
+      c.fov = 59
     }
     c.lookAt(this.target)
+    c.updateProjectionMatrix()
   }
 }

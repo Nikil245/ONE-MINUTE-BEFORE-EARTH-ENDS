@@ -204,7 +204,7 @@ export class Family {
       actor.track.speed = this.speed
       actor.track.stride = d / (actor.height * 2.565)
       if (
-        (this.game.clock.finale && this.game.clock.elapsed >= 15) ||
+        (this.game.clock.finale && this.game.clock.sceneTime >= 15) ||
         (this.game.clock.ending === 'sacrifice' && this.game.clock.elapsed >= 11.8)
       ) {
         actor.p.set(73 + side, 0.17, -139 - back)

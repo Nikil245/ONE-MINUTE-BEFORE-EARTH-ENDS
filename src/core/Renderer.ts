@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { contactTime, splitTime } from '../loop/Interception'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
@@ -33,6 +34,8 @@ export class Renderer {
       zBuffer: { value: null },
       quality: { value: 1 },
       film: { value: 0 },
+      plume: { value: new T.Vector4() },
+      pressure: { value: new T.Vector4() },
       focalDistance: { value: 0 },
       player: { value: false },
       playerDepth: { value: null },
@@ -68,6 +71,14 @@ export class Renderer {
     this.sun.shadow.bias = -0.00017
     this.sun.shadow.normalBias = 0.035
     this.scene.add(this.sun, this.sun.target)
+    // Bloom is a chain of full-screen filters. None of its eleven
+    // intermediate textures needs a depth attachment.
+    for (const target of [
+      this.bloom.renderTargetBright,
+      ...this.bloom.renderTargetsHorizontal,
+      ...this.bloom.renderTargetsVertical,
+    ])
+      target.depthBuffer = false
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.composer.addPass(this.contact)
     this.composer.addPass(this.bloom)
@@ -98,8 +109,9 @@ export class Renderer {
     const ratio = Math.min(devicePixelRatio, quality[this.preset].ratio, 2160 / Math.max(width, height))
     this.gl.setPixelRatio(ratio)
     this.gl.setSize(width, height)
-    this.composer.setPixelRatio(ratio)
-    this.composer.setSize(width, height)
+    // The composer owns a custom target with pixel ratio one. Resize once
+    // in physical pixels so changing presets doesn't resize every pass twice.
+    this.composer.setSize(Math.floor(width * ratio), Math.floor(height * ratio))
     this.bloom.setSize(Math.round(width * ratio * 0.5), Math.round(height * ratio * 0.5))
     this.aa.uniforms.resolution.value.set(1 / (width * ratio), 1 / (height * ratio))
   }
@@ -131,6 +143,37 @@ export class Renderer {
   focusFilm(distance: number, active: boolean) {
     this.contact.uniforms.film.value = Number(active)
     this.contact.uniforms.focalDistance.value = distance
+  }
+  private projected = new T.Vector3()
+  // Compile the hidden impact and breakup materials for the composer's linear target.
+  // Compiling against the canvas would cache a different output transform.
+  prepare(group: T.Group) {
+    const previous = this.gl.getRenderTarget()
+    this.gl.setRenderTarget(this.composer.readBuffer)
+    try {
+      void this.gl.compileAsync(group, this.camera, this.scene)
+    } finally {
+      this.gl.setRenderTarget(previous)
+    }
+  }
+  interception(t: number, exhaust: T.Vector3, hit: T.Vector3, pulse: number, steady: boolean) {
+    const { plume, pressure } = this.contact.uniforms
+    const night = t >= 0 ? 1 - T.MathUtils.smoothstep(t, 8.6, 10.5) : 0
+    this.gl.toneMappingExposure = 1.01 - night * (0.23 + 0.36 * T.MathUtils.smoothstep(t, 2, 5.9))
+    this.bloom.strength = 0.192 - 0.088 * night + pulse * 0.062
+    plume.value.w = pressure.value.w = 0
+    if (t < 0 || t >= 8 || steady) return
+    this.camera.updateMatrixWorld()
+    const pos = this.projected.copy(t < contactTime ? exhaust : hit).project(this.camera)
+    if (pos.z > 1 || pos.z < 0) return
+    if (t > 0.8 && t < 4.18) plume.value.set(0.5 + 0.5 * pos.x, 0.5 + 0.5 * pos.y, t, 1)
+    if (t >= contactTime && t < 7.5)
+      pressure.value.set(
+        0.5 + 0.5 * pos.x,
+        0.5 + 0.5 * pos.y,
+        t < splitTime ? t - contactTime : t - splitTime,
+        t < splitTime ? 0.48 : 1,
+      )
   }
   draw(hero?: Character) {
     const p = this.camera.position
@@ -176,7 +219,8 @@ export class Renderer {
         for (const v of Object.values(m)) if (v instanceof T.Texture) resources.add(v)
         if (m.userData.warning instanceof T.Texture) resources.add(m.userData.warning)
         if (m instanceof T.ShaderMaterial)
-          for (const u of Object.values(m.uniforms)) if (u.value instanceof T.Texture) resources.add(u.value)
+          for (const u of Object.values(m.uniforms))
+            if (u.value instanceof T.Texture) resources.add(u.value)
       }
     })
     for (const r of resources) r.dispose()

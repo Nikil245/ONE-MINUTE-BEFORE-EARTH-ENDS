@@ -73,3 +73,11 @@ The reference cuts between locations. The [recording](recordings/phase-7.mp4) st
 ## Phase 8 comparison
 
 [Milo’s bench](screenshots/phase-8/milo.jpg) uses the fountain and park light from the opening. The [family crossing](screenshots/phase-8/crossing.jpg) keeps the existing third-person camera, red shopfronts and late sun. The amber vault lighting and blue B1 light carry over from Phase 5. The [flyby](screenshots/phase-8/arc.jpg) uses the same burning asteroid and skyline as the original impact. The new terminal, memories and ending shots expand the story beyond the reference. The family uses the existing citizen rig, including its limited facial variation and lack of lip sync.
+
+## Phase 13 interception
+
+The supplied reference establishes the low golden sun, mountain haze, city silhouette and Vale’s clothing. The interceptor cameras and breakup are original views of the playable world. During the approach the exposure falls to retain detail in the lava. The same outer rock surface stays in view as the hot interior opens. White exhaust, amber pressure waves and falling sparks give way to the original warm daylight on the terrace. The cloud volumes use textured billboards and the distant meteors use instanced strips. See the [paired frames](PHASE_13_PROGRESS.md#before-and-after). Reference media stays outside the runtime.
+
+## Phase 14 comparison
+
+Eleven matched 1440 × 900 High frames cover the fountain, sprint input, driving, impact, reversal, launch, approach, contact, breakup, meteor shower and terrace. The largest frame-wide mean absolute difference relative to Phase 13 was 0.000205% of the colour range. The shower frame matched exactly. The golden light, haze, street population, camera paths and fragment silhouettes remain intact. This comparison covers the sampled views. It cannot rule out differences at every possible camera position. See the [performance report](PHASE_14_PROGRESS.md) and [live gameplay capture](recordings/phase-14-performance.mp4).

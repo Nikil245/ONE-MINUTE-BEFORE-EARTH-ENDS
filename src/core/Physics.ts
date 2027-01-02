@@ -1,3 +1,4 @@
+import { StreetGrid } from './StreetGrid'
 import * as T from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { controls as cfg } from '../config'
@@ -18,13 +19,16 @@ const barrierGroups = (PLAYER_BARRIER << 16) | PLAYER | VEHICLE
 
 export class Physics {
   street?: import('../life/Street').Street
+  private grid = new StreetGrid()
   private sedan = new RAPIER.Cuboid(2.24, 0.52, 0.92)
   private walker = new RAPIER.Ball(0.275)
   // Sweep the solid street layer above kerb height. Vehicles are tested
   // separately at their current poses, even before the next Rapier step.
   streetClear(x: number, z: number, toX: number, toZ: number, angle?: number) {
+    if (this.grid.empty(x, z, toX, toZ, angle)) return true
     const shape = angle === undefined ? this.walker : this.sedan
-    const q = angle === undefined ? identity : { x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }
+    const q =
+      angle === undefined ? identity : { x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }
     const origin = { x, y: 0.8, z },
       motion = { x: toX - x, y: 0, z: toZ - z }
     const solid = (c: RAPIER.Collider) => !(c.collisionGroups() & (VEHICLE << 16))
@@ -87,6 +91,7 @@ export class Physics {
     this.reset()
   }
   box(x: number, y: number, z: number, w: number, h: number, d: number, a = 0, groups = worldGroups) {
+    if (groups === worldGroups || groups === barrierGroups) this.grid.mark(x, y, z, w, h, d, a)
     return this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
         .setCollisionGroups(groups)
@@ -118,6 +123,7 @@ export class Physics {
     }
   }
   cylinder(x: number, y: number, z: number, r: number, h: number) {
+    this.grid.mark(x, y, z, r * 2, h, r * 2, 0)
     this.world.createCollider(
       RAPIER.ColliderDesc.cylinder(h / 2, r)
         .setCollisionGroups(worldGroups)
@@ -197,7 +203,9 @@ export class Physics {
     )
       return false
     const origin = own.translation()
-    const swing = new T.Vector3(-0.09, 0, side * 1.62).applyAxisAngle(new T.Vector3(0, 1, 0), yaw).add(origin)
+    const swing = new T.Vector3(-0.09, 0, side * 1.62)
+      .applyAxisAngle(new T.Vector3(0, 1, 0), yaw)
+      .add(origin)
     const rotation = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }
     return !this.world.intersectionWithShape(
       swing,

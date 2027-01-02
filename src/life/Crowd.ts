@@ -29,7 +29,10 @@ export class Crowd {
   readonly batches: T.InstancedMesh[]
   private relatives: T.InstancedMesh
   private frame = new T.Object3D()
-  private frustum = new T.Frustum()
+  private target = new T.Vector3()
+  private up = new T.Vector3(0, 1, 0)
+  private elbow = new T.Vector3()
+  readonly frustum = new T.Frustum()
   private clip = new T.Matrix4()
   private bounds = new T.Sphere(new T.Vector3(), 1.55)
   constructor(scene: T.Scene, model: GLTF) {
@@ -122,15 +125,18 @@ export class Crowd {
     const { track, id, sit, look } = w
     const run = t >= w.flee
     const moving = T.MathUtils.smoothstep(track.speed, 0, run ? 2.6 : 1.16)
-    const weights = [(1 - moving) * (1 - look), run ? 0 : moving, run ? moving : 0, (1 - moving) * look]
-    this.actions.forEach((a, i) => {
-      a.weight = weights[i]
+    this.actions[0].weight = (1 - moving) * (1 - look)
+    this.actions[1].weight = run ? 0 : moving
+    this.actions[2].weight = run ? moving : 0
+    this.actions[3].weight = (1 - moving) * look
+    for (let i = 0; i < this.actions.length; i++) {
+      const a = this.actions[i]
       const duration = a.getClip().duration
       a.time =
         i === 1 || i === 2
           ? ((track.stride + id * 0.373) % 1) * duration
           : T.MathUtils.euclideanModulo(t + id * 0.84, duration)
-    })
+    }
     this.mixer.update(0)
     const b = this.bones
     if (sit > 0) {
@@ -242,8 +248,8 @@ export class Crowd {
           if (i !== 0) {
             const child = i === 2
             const partner = sim.family.group[child ? 1 : 2]
-            const target = partner.p.clone().sub(w.p).multiplyScalar(0.5)
-            target.applyAxisAngle(new T.Vector3(0, 1, 0), -w.yaw)
+            const target = this.target.copy(partner.p).sub(w.p).multiplyScalar(0.5)
+            target.applyAxisAngle(this.up, -w.yaw)
             target.x /= w.width
             target.z = (target.z + 0.06) / w.height
             target.y = 0.82 / w.height
@@ -253,7 +259,7 @@ export class Crowd {
               b[side + 'ForeArm'],
               b[side + 'Hand'],
               target,
-              new T.Vector3(Math.sign(target.x), -1, -1),
+              this.elbow.set(Math.sign(target.x), -1, -1),
               0.96,
             )
           }
@@ -271,6 +277,7 @@ export class Crowd {
     }
     this.gestures.phones.instanceMatrix.needsUpdate = true
     for (const b of this.batches) {
+      if (!b.count) continue
       b.instanceMatrix.needsUpdate = true
       b.geometry.attributes.citizen.needsUpdate = true
     }

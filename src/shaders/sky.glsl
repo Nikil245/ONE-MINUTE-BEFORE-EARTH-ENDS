@@ -1,6 +1,6 @@
 varying vec3 ray;
 uniform float clock;
-uniform float alarm;
+uniform float alarm,burst;
 uniform sampler2D field;
 uniform vec3 sun;
 float cloud(vec2 p) {
@@ -33,6 +33,7 @@ void main(){
   sky+=vec3(1.,.431,.094)*(.091/(falloff+.03)+4.*exp(-falloff*26.));
   sky=mix(sky,sky*vec3(1.16,.245,.139)+vec3(.14,.012,.006),alarm);
   sky+=vec3(13.,10.,6.)*(1.-smoothstep(.024,.028,falloff));
+  sky+=burst*vec3(1.7,.67,.24)*(.35+mask)*(1.-.5*h);
   gl_FragColor=vec4(sky,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -29,9 +29,16 @@ export class Street {
   reserve(point?: Vector3) {
     this.landing = point?.clone()
   }
+  private parkedPlayer = box(0, 0, 0)
   private playerCar() {
     const r = this.comet.root
-    return (!this.life.onFoot && this.actual) || box(r.position.x, r.position.z, r.rotation.y)
+    if (!this.life.onFoot && this.actual) return this.actual
+    const b = this.parkedPlayer
+    b.x = r.position.x
+    b.z = r.position.z
+    b.dx = Math.cos(r.rotation.y)
+    b.dz = -Math.sin(r.rotation.y)
+    return b
   }
   door(p: Vector3, yaw: number, side: number) {
     const area = box(p.x - 0.23 * side * Math.sin(yaw), p.z - 0.23 * side * Math.cos(yaw), yaw)
@@ -185,7 +192,12 @@ export class Street {
     }
     if (blocked(player, 2.35, 1.035)) return false
     const foot = this.physics.feet
-    if (this.life.onFoot && foot.y > -0.5 && foot.y < 1.5 && depth(b, foot.x, foot.z, l + 0.36, w + 0.36) > 0)
+    if (
+      this.life.onFoot &&
+      foot.y > -0.5 &&
+      foot.y < 1.5 &&
+      depth(b, foot.x, foot.z, l + 0.36, w + 0.36) > 0
+    )
       return false
     if (this.landing && depth(b, this.landing.x, this.landing.z, l + 0.75, w + 0.75) > 0) return false
     if (this.human(b, l + 0.37, w + 0.365, true)) return false

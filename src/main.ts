@@ -119,6 +119,10 @@ get('#audio').onclick = sound.onchange = () => {
 let showJournal: (() => void) | undefined
 function openPanel(journal: boolean) {
   if (modal.open) return
+  // Decode the launch cue while a returning player chooses a screening.
+  // The Journal gesture creates a suspended context and never starts playback.
+  if (journal && !title.hidden && prefs.sound && !audio.warnings && loop?.clock.endings.size)
+    audio.enable(false)
   modal.querySelector('form')!.hidden = journal
   get('#journal').hidden = !journal
   if (explorer) {
@@ -248,7 +252,7 @@ async function main() {
   }
   showJournal = journal(game, modal, () => openPanel(true))
   get('#openJournal').hidden = false
-  const effects = new Aftermath(renderer, k, hero, sky.alarm, prefs)
+  const effects = new Aftermath(renderer, k, hero, sky.alarm, sky.burst, prefs)
   const film = (opening = new Opening(renderer, hero, research, effects, prefs, (watch) => {
     then = performance.now()
     control.cinematic = false
@@ -293,7 +297,11 @@ async function main() {
     if (!game.watching) tyres.sample(game.clock, vehicle.drive, control.mode === 'driving')
     life.impact = vehicle.drive.impact
     life.onFoot = control.mode === 'walk'
-    life.advance(game.clock, prefs.preset, control.introTime)
+    // The 36 s Journal launch pose is for the rock. Seeking street history
+    // to that time from the title would step 1,080 ticks on the first frame.
+    const holdStreet =
+      game.watching && game.clock.intercepting && !(game.clock.finale && game.clock.sceneTime >= 10)
+    life.advance(game.clock, prefs.preset, control.introTime, holdStreet ? life.time : undefined)
     game.family.update()
     if (game.clock.phase === 'intro') {
       k.time.value += dt
@@ -305,11 +313,11 @@ async function main() {
   }
   function drawCity() {
     k.lod(camera.position, quality[prefs.preset].range)
-    water(prefs.preset === 'Low')
     sky.update()
     signals(life.time)
     crowd.draw(life, camera, film.active ? film.time : undefined)
-    traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash)
+    water(prefs.preset === 'Low', crowd.frustum)
+    traffic.draw(life, camera.position, physics.feet, comet, prefs.reduceFlash, crowd.frustum)
   }
   function render(dt: number) {
     if (film.active) {
@@ -346,7 +354,7 @@ async function main() {
     game.story.restore()
     effects.restoreCamera()
     if (prefs.sound && !game.clock.paused) audio.warnings?.update(game.clock)
-    audio.update(camera.position)
+    audio.update(camera.position, game.clock.intercepting && game.clock.elapsed < 9.4)
     const now = performance.now()
     frames++
     if (now - start >= 500) {

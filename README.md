@@ -4,6 +4,12 @@
 
 [![T−60 live title screen](docs/screenshots/title.jpg)](docs/screenshots/title.jpg)
 
+**Phase 14 • Performance and stability.** The city renders fewer off-camera vehicles and trees, and street traffic can skip collision queries on clear ground. [Gameplay with live counters](docs/recordings/phase-14-performance.mp4) · [Browser results and regression tests](docs/PHASE_14_PROGRESS.md) · [Measurements by scene and preset](docs/performance/phase-14.csv)
+
+**Phase 13 • Cinematic interception.** Humanity Saved and Break the Loop now share a 12-second launch, impact, breakup and meteor shower. Press **Space** to skip. Replay unlocked endings in the Discovery Journal. [Gameplay with sound](docs/recordings/phase-13-asteroid-destruction.mp4) · [Before and after, performance and verification](docs/PHASE_13_PROGRESS.md)
+
+**Phase 12 • Official gameplay trailer.** [Watch the 68-second trailer](docs/recordings/t60-official-trailer.mp4) · [Thumbnail](docs/recordings/t60-official-trailer-thumbnail.jpg) · [Production report](docs/PHASE_12_PROGRESS.md)
+
 **Phase 11 • Driving and collisions.** Press **E** while driving to brake and exit. Press **E** again or make a fresh accelerator or reverse input to cancel. The driver checks both sides before opening a door. Parked cars can shift on impact and traffic yields to people on foot. [Gameplay comparison and tests](docs/PHASE_11_PROGRESS.md) · [Driving video](docs/recordings/phase-11-driving.mp4)
 
 **Phase 10 • One minute before Earth ends.** Select **New Story** to watch the 45-second opening before the playable prologue. **Watch Introduction** plays it from the title screen and returns there without changing a save. Press **P** to pause or resume, **Space** or **Escape** to skip, and **Tab** for settings. Intro music and narration have their own volume sliders. The minute begins after the prologue card closes.
@@ -78,6 +84,7 @@ Open [localhost on port 5173](http://localhost:5173/) and choose **New Story**, 
 | E or Space / Q | Ascend / descend in flight |
 | F3 in development | Show rendering stats, animation state and clip, speed, ground contact, distances and positions |
 | R | Return the player and Comet to their Central Park spawns without extending the clock |
+| Space during a successful interception | Skip to the result. During a Journal replay, return to the Journal. |
 | Space during a repeat rewind | Skip to the fountain |
 | Enter after an ending | Advance the Story or retry. In Classic Mode, replay from Loop 01. Restart mission resets launch authorization after Humanity Saved. Continue with memories keeps the current discoveries and increments the loop. |
 | J | Pause to review Story chapters or Classic leads. Clearing Classic progress requires confirmation. |

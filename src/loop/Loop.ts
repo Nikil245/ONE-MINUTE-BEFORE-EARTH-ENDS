@@ -201,6 +201,12 @@ export class Loop {
       if (e.code === 'Space') this.resume()
       return
     }
+    if (e.code === 'Space' && this.clock.intercepting && !this.clock.finished) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      this.clock.elapsed = this.clock.duration
+      return
+    }
     if (this.clock.state === 'playing') this.deflection.key(e.code)
     if (e.code === 'Space' && this.clock.phase === 'rewinding') {
       e.preventDefault()
@@ -281,7 +287,11 @@ export class Loop {
     )
     text(
       caption.lastElementChild!,
-      remember ? 'You remember.' : rewind ? '00:' + pad(Math.floor((t * 60) / 6.4)) : 'Interceptor launched',
+      remember
+        ? 'You remember.'
+        : rewind
+          ? '00:' + pad(Math.floor((t * 60) / 6.4))
+          : 'Interceptor launched',
     )
     if (l.ending === 'scientist') {
       caption.hidden = l.finished
@@ -300,14 +310,15 @@ export class Loop {
               : 'I kept the shutdown key. One last try.',
       )
     }
-    if (l.ending === 'break-loop' && t >= 6.45) {
+    const scene = l.sceneTime
+    if (l.ending === 'break-loop' && scene >= 6.45) {
       caption.hidden = l.finished
-      text(caption.firstElementChild!, t < 10 ? 'PROJECT CHRONOS   /   OFFLINE' : 'T + 00:01')
-      text(caption.lastElementChild!, t < 10 ? 'Anchor signal lost' : 'The sun keeps moving.')
+      text(caption.firstElementChild!, scene < 10 ? 'PROJECT CHRONOS   /   OFFLINE' : 'T + 00:01')
+      text(caption.lastElementChild!, scene < 10 ? 'Anchor signal lost' : 'The sun keeps moving.')
     }
-    if (l.finale && t >= 10) {
-      caption.hidden = t >= 15
-      const offset = Math.floor(t - 11)
+    if (l.finale && scene >= 10) {
+      caption.hidden = scene >= 15
+      const offset = Math.floor(scene - 11)
       text(caption.firstElementChild!, 'T ' + (offset < 0 ? '−' : '+') + ' 00:' + pad(Math.abs(offset)))
       text(caption.lastElementChild!, offset < 1 ? '' : 'The sun keeps moving.')
     }
@@ -331,8 +342,11 @@ export class Loop {
       text(caption.firstElementChild!, t < 3 ? 'CONTINUITY VAULT   /   −18 M' : 'EMERGENCY BAND   /   01')
       text(caption.lastElementChild!, t < 3 ? 'Seal confirmed' : 'Is anyone still out there?')
     }
-    get('shorten').hidden = !this.watching && !(rewind && l.number > 1)
-    text(get('shorten').lastChild!, this.watching ? ' Return to Journal' : ' Skip rewind')
+    get('shorten').hidden = !this.watching && !(rewind && l.number > 1) && !(l.intercepting && !l.finished)
+    text(
+      get('shorten').lastChild!,
+      this.watching ? ' Return to Journal' : l.intercepting ? ' Skip cinematic' : ' Skip rewind',
+    )
     get('watch').hidden = !l.finished || !l.ending
     get('ending').hidden = !l.finished
     if (l.finished) {

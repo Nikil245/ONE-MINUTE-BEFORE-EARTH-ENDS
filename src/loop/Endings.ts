@@ -1,8 +1,9 @@
+import { epilogueDelay, rescueDuration } from './Interception'
 export const endings = {
-  humanity: { name: 'Humanity saved', duration: 8, message: '' },
+  humanity: { name: 'Humanity saved', duration: rescueDuration, message: '' },
   'break-loop': {
     name: 'Break the Loop',
-    duration: 15,
+    duration: 15 + epilogueDelay,
     message: 'The clock passes zero. For the first time, you have tomorrow.',
   },
   scientist: {

@@ -108,12 +108,12 @@ export class Ambience {
     hit(kind === 'land' ? 112 : 162, 1.42, 0, kind === 'land' ? 0.26 : 0.17)
     hit(kind === 'takeoff' ? 1790 : 1140, 0.19, 0.025, 0.132)
   }
-  update(p: Vector3) {
+  update(p: Vector3, quiet = false) {
     if (!this.audio || this.audio.state !== 'running') return
-    this.levels(p, this.audio.currentTime)
+    this.levels(p, this.audio.currentTime, quiet)
   }
-  levels(p: Vector3, t: number) {
-    if (p.y < -4) {
+  levels(p: Vector3, t: number, quiet = false) {
+    if (quiet || p.y < -4) {
       this.spray?.gain.setTargetAtTime(0, t, 0.09)
       this.surf?.gain.setTargetAtTime(0, t, 0.09)
       return
@@ -127,6 +127,7 @@ export class Ambience {
     )
   }
   dispose() {
+    this.warnings?.stop()
     this.narration?.stop()
     this.voices?.stop()
     void this.audio?.close()

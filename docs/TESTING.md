@@ -1,3 +1,39 @@
+# Phase 14 performance and stability
+
+Use the browser setup and local servers below. Run GPU workloads serially with a 60 Hz display or equivalent browser refresh rate. The development tests use temporary browser profiles. The production test takes keyboard input through Playwright and rejects missing assets, duplicate model requests and exposed development controls.
+
+```sh
+node tests/phase-14/geometry.mjs
+node tests/phase-14/grid.mjs
+node tests/phase-14/settings.mjs
+node tests/phase-14/views.mjs after
+node tests/phase-14/profile.mjs final
+node tests/phase-14/production.mjs
+```
+
+The geometry test uses Git object `3b8c631` as its source. The grid test forces the original Rapier queries even when the grid reports free space. The settings test cycles the actual menu at DPR 2. The views script writes eleven PNGs in `.phase14/after`. To repeat the baseline, serve the checkpoint on the development port, then run the same views and profile commands with `before` as the argument. Return to the current game for the commands above. Give new trials distinct names to retain the supplied comparison. Run `node tests/phase-14/report.mjs final` to regenerate the [CSV](performance/phase-14.csv) from the two profile directories.
+
+The profiler accepts `T60_URL` and an optional `ONLY` regular expression such as `firefox-High`. It uses Linux `ps` for RSS and optional `nvidia-smi` for device counters. The live build check accepts `PREVIEW_URL`. To compare production startup, serve the checkpoint build at `BASELINE_URL` (default port 4184) and the current build at `PREVIEW_URL` (default port 4173). Run `node tests/phase-14/loading.mjs` for four paired loads per browser with alternating order. Use [the test report](PHASE_14_PROGRESS.md#regression-results) for the campaign, timeline and replay suites.
+
+For a separate gameplay capture, run `node tests/phase-14/record.mjs` with Vite on 5173. It writes `.phase14/game.webm` and `.phase14/recording.json`. The recording uses variable frame timestamps. The audio fades below are timed for the supplied take. Check the cut and the start of the repeated street conversation before reusing them on another take.
+
+```sh
+ffmpeg -i .phase14/game.webm -c:v libx264 -crf 17 -preset fast -pix_fmt yuv420p -fps_mode vfr -af "volume='clip(max((11.15-t)/0.35,(t-12.16)/0.34),0,1)':eval=frame,afade=t=out:st=25.75:d=0.49" -c:a aac -b:a 192k -movflags +faststart docs/recordings/phase-14-performance.mp4
+```
+
+# Phase 13 interception
+
+Run the [interception checks](PHASE_13_PROGRESS.md#verification) with a fresh profile. Start Vite on 127.0.0.1 port 5173. Use `npm run build` and serve the result with `npm run preview -- --host 127.0.0.1` on port 4173. Run each GPU test separately. Playwright needs Chrome at `CHROME` or `/usr/bin/google-chrome` and its matching Firefox. If needed, set `PLAYWRIGHT_BROWSERS_PATH` and run `npx playwright-core install firefox`.
+
+```sh
+node tests/phase-13/verify.mjs
+node tests/phase-13/production.mjs
+```
+
+The first script samples the live development renderer and checks the nose against every source triangle. It also checks both accessibility controls, mute, three debris budgets, the held ending, repeated playback, skip, restart and rewind. The production test uses real time, a disposable browser profile with two discovered endings, and the Journal UI. It logs frame intervals and audio offsets on Chrome and Firefox. Set `ENGINE=chromium` or `ENGINE=firefox` to isolate one run.
+
+To regenerate the current footage, run `node tests/phase-13/stills.mjs` and `node tests/phase-13/record.mjs`. Both overwrite their corresponding current media. Keep the archived before frames. Capture requires FFmpeg with libx264 and AAC and uses the ignored `.phase13/frames/` directory for temporary JPEGs. The game and recorder use `public/interception.ogg` directly. The optional audio authoring script needs the original private Sound WAV.
+
 # Phase 7 verification
 
 [Results, media and remaining limits](PHASE_7_PROGRESS.md). Run `npm run build` and start the two Vite servers as described under Phase 5. Use an empty browser profile and run one GPU workload at a time. The final QA cross-browser script needs the Playwright Firefox executable to run both browsers. Check the browser list and the click results in its output.

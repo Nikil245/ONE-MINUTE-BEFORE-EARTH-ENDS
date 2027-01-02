@@ -95,7 +95,7 @@ export function startRoute() {
     yield 'silo'
     yield* wait(0.99)
     yield 'launch'
-    yield* wait(3.25)
+    yield* wait(4.09)
     yield 'intercept'
   }
   function* badge() {
@@ -179,9 +179,9 @@ export function startRoute() {
     } else yield* walk([104, -32], [93, -28.5], [-88, -28.5], [-95, -31.62])
     yield 'deadline'
     interact('Launch')
-    yield* wait(4.35)
+    yield* wait(6.75)
     yield 'deflection'
-    yield* wait(4.54)
+    yield* wait(7.69)
     yield 'offline'
     yield* wait(3.51)
     yield 'tomorrow'

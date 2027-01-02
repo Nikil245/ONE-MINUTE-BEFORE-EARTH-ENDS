@@ -1,11 +1,15 @@
+import { contactTime, rescueDuration } from './Interception'
 import type { Timeline } from './Timeline'
 
 const ramp = (x: number) => Math.min(1, Math.max(0, x))
 const decay = (t: number, rate: number) => (t < 0 ? 0 : Math.exp(-rate * t))
 
-// Six continuous sources with envelopes sampled from the loop clock. No queued
-// explosions survive a skip, pause or successful interception.
+// Six continuous procedural sources and one seekable stereo victory cue.
 export class Warnings {
+  readonly ready: Promise<void>
+  private stem?: AudioBuffer
+  private source?: AudioBufferSourceNode
+  private epoch = 0
   private siren: OscillatorNode
   private low: OscillatorNode
   private ping: OscillatorNode
@@ -15,6 +19,15 @@ export class Warnings {
     private ctx: BaseAudioContext,
     noise: AudioBuffer,
   ) {
+    this.ready = fetch('./interception.ogg')
+      .then((r) => r.arrayBuffer())
+      .then((b) => ctx.decodeAudioData(b))
+      .then((buffer) => {
+        this.stem = buffer
+      })
+      .catch(() => {
+        /* Keep the procedural launch and impact as an offline fallback. */
+      })
     const bus = () => {
       const b = ctx.createGain()
       b.gain.value = 0
@@ -48,13 +61,31 @@ export class Warnings {
     wind(1670, 0.85)
     this.sweep = wind(480, 3.8)
   }
+  private cancel(at: number) {
+    this.source?.stop(at)
+    this.source = undefined
+  }
   stop(at = this.ctx.currentTime) {
+    this.cancel(at)
     for (const b of this.buses) b.gain.setTargetAtTime(0, at, 0.014)
   }
   update(l: Timeline, at = this.ctx.currentTime) {
     if (l.exploring || l.paused || l.phase === 'intro' || l.phase === 'respawning' || l.finished)
       return this.stop(at)
     const t = l.elapsed
+    if (l.intercepting && this.stem) {
+      if (t >= rescueDuration) return this.stop(at)
+      if (this.source && Math.abs(at - this.epoch - t) < 0.075) return
+      this.stop(at)
+      const src = (this.source = this.ctx.createBufferSource())
+      src.buffer = this.stem
+      src.connect(this.ctx.destination)
+      this.epoch = at - t
+      src.onended = () => src.disconnect()
+      src.start(at, t)
+      return
+    }
+    this.cancel(at)
     let alarm = 0,
       bass = 0,
       tick = 0,
@@ -114,9 +145,9 @@ export class Warnings {
       hiss = 0.13 * rumble
     } else {
       const win = l.phase === 'victory'
-      const hit = win ? t - 4.3 : t
+      const hit = win ? t - contactTime : t
       const blast = decay(hit, 1.23),
-        launch = win ? ramp(t * 3) * ramp(4.3 - t) : 0
+        launch = win ? ramp(t * 3) * ramp(contactTime - 0.3 - t) : 0
       const debris = win ? 0 : decay(hit - 0.67, 1.15) * (0.42 + 0.25 * Math.sin(t * 35))
       rumble = 1.7 * blast + 0.77 * launch + debris
       hiss = 0.32 * decay(hit, 3) + 0.14 * launch + 0.13 * debris

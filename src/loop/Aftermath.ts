@@ -5,6 +5,7 @@ import type { Kit } from '../world/Kit'
 import type { Preferences } from '../config'
 import type { Timeline } from './Timeline'
 import { reach } from '../player/reach'
+import { contactTime, splitTime } from './Interception'
 import { Asteroid } from './Asteroid'
 import { Damage } from './Damage'
 import { Interceptor } from './Interceptor'
@@ -45,6 +46,7 @@ export class Aftermath {
     private k: Kit,
     private hero: Character,
     private alarm: { value: number },
+    private skyLight: { value: number },
     private prefs: Preferences,
   ) {
     for (const name of [
@@ -59,14 +61,18 @@ export class Aftermath {
       this.rest.push({ joint: hero.root.getObjectByName(name)!, q: new T.Quaternion() })
     }
     this.fill = k.scene.children.find((o) => o instanceof T.HemisphereLight) as T.HemisphereLight
-    this.rock = new Asteroid(k.scene)
-    this.damage = new Damage(k)
+    const effects = new T.Group()
+    k.scene.add(effects)
+    this.rock = new Asteroid(effects)
+    this.damage = new Damage(k, effects)
     this.missile = new Interceptor(k.scene)
-    this.smoke = new Particles(k.scene, 1300)
-    this.fire = new Particles(k.scene, 1200, true)
+    this.smoke = new Particles(effects, 1300)
+    this.fire = new Particles(effects, 1200, true)
     this.ash.frustumCulled = false
     this.ash.visible = false
-    k.scene.add(this.ash)
+    effects.add(this.ash)
+    // Warm the smoke, fire and shockwave variants before the first impact.
+    r.prepare(effects)
   }
   private wake(t: number) {
     const root = this.hero.root
@@ -207,7 +213,18 @@ export class Aftermath {
     const vault = l.ending === 'bunker'
     const impact = phase === 'impact' || (vault && t >= 3 && t < 6.2),
       back = phase === 'rewinding',
-      win = l.ending === 'humanity' || l.ending === 'break-loop'
+      win = l.intercepting
+    const gain = this.prefs.reduceFlash ? 0.24 : 1
+    const hit = t - contactTime,
+      blast = t - splitTime
+    const pulse = win
+      ? gain *
+        ((hit >= 0 ? Math.exp(-hit * 8) : 0) +
+          (blast >= 0 ? 1.25 * Math.exp(-blast * 2) : 0) +
+          0.26 * s(t, 6, 7) * (1 - s(t, 8.2, 10)))
+      : 0
+    this.skyLight.value = pulse
+    if (win) this.missile.aim(this.rock, l.launchTime)
     // Ease only the first second of the destruction shot. Use the same
     // curve in reverse. The mission clock and impact duration stay exact.
     const d = l.damage
@@ -234,6 +251,7 @@ export class Aftermath {
         this.smoke,
         this.fire,
         pass ? flight : -1,
+        gain,
       )
       if (pass) {
         const p = this.rock.body.position
@@ -243,33 +261,39 @@ export class Aftermath {
         c.fov = 57
         c.updateProjectionMatrix()
       }
-      this.missile.sample(win ? t : -1, c, level, this.smoke, this.fire)
-      this.rain(time + damage, level)
+      this.missile.sample(win ? t : -1, c, level, this.smoke, this.fire, gain)
+      this.rain(win ? Math.min(time, 39) : time + damage, level)
       this.damage.sample(damage, level, this.smoke, this.fire)
       this.smoke.flush()
       this.fire.flush()
     }
-    this.k.broadcast.value = s(time, 15, 16) * (this.prefs.reduceFlash ? 1 : 0.95 + 0.05 * Math.cos(time * 5))
+    this.k.broadcast.value =
+      s(time, 15, 16) * (this.prefs.reduceFlash ? 1 : 0.95 + 0.05 * Math.cos(time * 5))
+    this.r.interception(win ? t : -1, this.missile.exhaust, this.rock.strike, pulse, this.prefs.reduceShake)
     this.lastTime = win ? 1 : time
     this.rotation.copy(c.quaternion)
-    const alarm = (this.alarm.value = 0.26 * s(time, 20, 40) + 0.74 * s(time, 30, 56))
-    const pre = s(time, 54, 60)
+    const alarm = (this.alarm.value = win
+      ? (0.57 + 0.39 * s(t, 1.6, 4.5)) * (1 - s(t, 8.35, 10.65))
+      : 0.26 * s(time, 20, 40) + 0.74 * s(time, 30, 56))
+    const pre = win ? 0 : s(time, 54, 60)
     const response = damage > 0 ? Math.exp(-damage * 2.7) : 0
     const intensity = this.prefs.reduceFlash ? 0.18 : 1
     this.r.sun.color.copy(day).lerp(burn, alarm)
-    this.r.sun.intensity = 5.26 - 2.45 * alarm + (pre * 3.9 + response * 18) * intensity
+    this.r.sun.intensity = 5.26 - 2.45 * alarm + (pre * 3.9 + response * 18) * intensity + 7 * pulse
     this.fill.color.copy(zenith).lerp(dusk, alarm)
-    this.fill.intensity = 1.038 - 0.36 * alarm
-    this.r.scene.environmentIntensity = 0.473 - 0.23 * alarm
+    this.fill.intensity = 1.038 - 0.36 * alarm + 1.1 * pulse
+    this.r.scene.environmentIntensity = 0.473 - 0.23 * alarm + 0.35 * pulse
     const fog = this.r.scene.fog as T.FogExp2
     fog.color.copy(haze).lerp(dust, alarm)
     fog.density = 0.00339 + 0.00136 * alarm
     const shake =
       (this.prefs.reduceShake ? 0 : 1) *
-      (damage > 0
-        ? 0.025 * (1 - s(damage, 0.6, 3.4))
-        : 0.007 * s(time, 50, 60) + (phase === 'playing' ? 0.021 * bump : 0))
-    const clock = time + damage
+      (win
+        ? 0.004 * s(t, 0.45, 0.8) * (1 - s(t, 1.1, 2.2)) + 0.009 * pulse
+        : damage > 0
+          ? 0.025 * (1 - s(damage, 0.6, 3.4))
+          : 0.007 * s(time, 50, 60) + (phase === 'playing' ? 0.021 * bump : 0))
+    const clock = win ? t : time + damage
     if (shake) {
       c.quaternion.multiply(this.angle.setFromAxisAngle(up, shake * Math.sin(35 * clock)))
       c.rotateX(shake * Math.sin(clock * 49.3))
@@ -281,7 +305,8 @@ export class Aftermath {
         : back
           ? 1 - s(t, 0.18, 0.87)
           : win
-            ? 0.79 * Math.exp(-Math.abs(t - 4.3) * 6)
+            ? gain *
+              ((hit >= 0 ? 0.31 * Math.exp(-hit * 13) : 0) + (blast >= 0 ? 0.25 * Math.exp(-blast * 8) : 0))
             : 0)
     return this.flash
   }

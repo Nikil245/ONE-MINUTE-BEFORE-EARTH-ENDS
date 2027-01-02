@@ -62,7 +62,8 @@ export class Kit {
   private plane = new T.PlaneGeometry()
   private cone = new T.CylinderGeometry(0.68, 1, 1, 9)
   private atlas: CanvasRenderingContext2D
-  private boards = new Map<string, T.BufferGeometry>()
+  private boards = new Map<string, number>()
+  private cells: number[] = []
   private ink: T.MeshStandardMaterial
   readonly contact: T.MeshBasicMaterial
   private planeAO = new T.PlaneGeometry().rotateX(-Math.PI / 2)
@@ -80,6 +81,19 @@ export class Kit {
     const atlas = makeTexture(2048, (g) => (this.atlas = g))
     this.atlas = (atlas.image as HTMLCanvasElement).getContext('2d')!
     this.ink = standard({ map: atlas, emissiveMap: atlas, emissive: 0x999999, roughness: 0.66 })
+    // The signs all share one atlas. Use the original two-pixel inset on
+    // both maps without allocating a geometry and draw for each label.
+    this.ink.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'attribute vec2 cell;\n' +
+        shader.vertexShader.replace(
+          '#include <uv_vertex>',
+          `
+        #include <uv_vertex>
+        vMapUv = cell + uv * vec2(508.,124.) / 2048.;
+        vEmissiveMapUv = vMapUv;`,
+        )
+    }
     const windows = makeTexture(256, (g) => {
       const gradient = g.createLinearGradient(0, 0, 0, 256)
       gradient.addColorStop(0, '#68777e')
@@ -167,14 +181,16 @@ export class Kit {
           ? 55
           : geometry === this.cube || geometry === this.tube
             ? 98
-            : 360
+            : material.vertexColors
+              ? 112
+              : 360
     const key = [
       geometry.id,
       material.uuid,
       +shadow,
       +detail,
-      Math.round(matrix.elements[12] / tile),
-      Math.round(matrix.elements[14] / tile),
+      material === this.ink ? 0 : Math.round(matrix.elements[12] / tile),
+      material === this.ink ? 0 : Math.round(matrix.elements[14] / tile),
     ].join('/')
     let b = this.batches.get(key)
     if (!b) {
@@ -261,10 +277,10 @@ export class Kit {
     yaw = 0,
   ) {
     const key = [text, bg, fg].join('')
-    let geo = this.boards.get(key)
-    if (!geo) {
-      const index = this.boards.size,
-        u = (index % 4) * 512,
+    let index = this.boards.get(key)
+    if (index === undefined) {
+      index = this.boards.size
+      const u = (index % 4) * 512,
         v = Math.floor(index / 4) * 128
       if (v >= 2048) throw Error('Sign atlas exhausted')
       const g = this.atlas
@@ -280,13 +296,10 @@ export class Kit {
         g.fillText(text, 0, 0)
         g.restore()
       } else g.fillText(text, u + 256, v + 92, 460)
-      geo = this.plane.clone()
-      const uv = geo.attributes.uv
-      for (let i = 0; i < uv.count; i++)
-        uv.setXY(i, (u + 2 + uv.getX(i) * 508) / 2048, 1 - (v + 126 - uv.getY(i) * 124) / 2048)
-      this.boards.set(key, geo)
+      this.boards.set(key, index)
     }
-    this.place(geo, this.ink, 0xffffff, x, y, z, w, h, 1, yaw, false)
+    this.cells.push(((index % 4) * 512 + 2) / 2048, 1 - (Math.floor(index / 4) * 128 + 126) / 2048)
+    this.place(this.plane, this.ink, 0xffffff, x, y, z, w, h, 1, yaw, false)
   }
   car(x: number, z: number, yaw: number, color: Tint) {
     // Body footprint excludes mirrors and projecting trim. Roof height is measured from the GLB.
@@ -321,15 +334,25 @@ export class Kit {
   }
   seal() {
     for (const b of this.batches.values()) {
+      if (b.material === this.ink) {
+        b.geometry = this.plane.clone()
+        b.geometry.setAttribute('cell', new T.InstancedBufferAttribute(new Float32Array(this.cells), 2))
+      }
       const mesh = new T.InstancedMesh(b.geometry, b.material, b.matrices.length)
       b.matrices.forEach((m, i) => {
         mesh.setMatrixAt(i, m)
         this.owners.get(m)?.parts.push({ mesh, index: i, original: m, glass: b.material === this.glass })
         mesh.setColorAt(i, b.colors[i])
       })
+      // Placement lives in instance matrices, including damage and parking.
+      // The batch itself has a permanent identity transform.
+      mesh.matrixAutoUpdate = false
+      mesh.matrixWorldAutoUpdate = false
       mesh.castShadow = b.shadow
       mesh.receiveShadow = b.material !== this.contact
       mesh.computeBoundingSphere()
+      // The collider limits the travel of parked cars to five metres.
+      if (b.material.name && !b.detail && b.material.vertexColors) mesh.boundingSphere!.radius += 5
       if (b.detail) this.detailMeshes.push(mesh)
       this.scene.add(mesh)
     }
@@ -339,7 +362,8 @@ export class Kit {
     for (const m of this.detailMeshes) {
       const bounds = m.boundingSphere!
       const wheelTrim = (m.material as T.Material).name === 'details'
-      m.visible = bounds.center.distanceTo(eye) < bounds.radius + distance * (wheelTrim ? 0.26 : 0.59)
+      m.visible =
+        bounds.center.distanceToSquared(eye) < (bounds.radius + distance * (wheelTrim ? 0.26 : 0.59)) ** 2
     }
   }
 }

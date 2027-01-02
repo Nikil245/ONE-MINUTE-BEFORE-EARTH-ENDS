@@ -33,14 +33,29 @@ export class Particles {
   private mesh: T.Mesh<T.InstancedBufferGeometry, T.ShaderMaterial>
   private count = 0
   constructor(
-    scene: T.Scene,
+    scene: T.Object3D,
     private max: number,
     glow = false,
   ) {
     const geo = new T.InstancedBufferGeometry()
-    const quad = new T.PlaneGeometry()
-    geo.index = quad.index
-    geo.setAttribute('position', quad.attributes.position)
+    // A circumscribed octagon clips only the zero-alpha corners of the
+    // additive radial kernel. Keep the full square for turbulent smoke.
+    if (glow) {
+      const h = 0.5,
+        d = Math.SQRT1_2 - h
+      geo.setAttribute(
+        'position',
+        new T.Float32BufferAttribute(
+          [-d, -h, 0, d, -h, 0, h, -d, 0, h, d, 0, d, h, 0, -d, h, 0, -h, d, 0, -h, -d, 0],
+          3,
+        ),
+      )
+      geo.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7])
+    } else {
+      const quad = new T.PlaneGeometry()
+      geo.index = quad.index
+      geo.setAttribute('position', quad.attributes.position)
+    }
     const attribute = (name: string, n: number) => {
       const a = new T.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(T.DynamicDrawUsage)
       geo.setAttribute(name, a)
@@ -98,7 +113,13 @@ export class Particles {
   flush() {
     this.mesh.visible = this.count > 0
     this.mesh.geometry.instanceCount = this.count
-    this.center.needsUpdate = this.tint.needsUpdate = this.spin.needsUpdate = true
+    if (this.count) {
+      for (const attr of [this.center, this.tint, this.spin]) {
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0, this.count * attr.itemSize)
+        attr.needsUpdate = true
+      }
+    }
     this.count = 0
   }
 }

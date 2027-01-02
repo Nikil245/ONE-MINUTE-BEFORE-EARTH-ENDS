@@ -4,6 +4,7 @@ uniform vec2 scale;
 uniform vec2 clipRange;
 uniform float quality;
 uniform float film;
+uniform vec4 plume,pressure;
 uniform float focalDistance;
 uniform bool player;
 uniform sampler2D playerDepth;
@@ -39,7 +40,24 @@ void main(){
   vec3 p=viewPosition(vUv);
   vec3 n=normalize(cross(dFdx(p),dFdy(p)));
   float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-  vec3 color=texture2D(tDiffuse,vUv).rgb;
+  vec2 sampleUV=vUv;
+  if(plume.w>0.){
+    vec2 diff=(vUv-plume.xy)*vec2(scale.x/scale.y,1.);
+    float shimmer=exp(-dot(diff,diff)*67.)*smoothstep(-.035,.05,-diff.y);
+    sampleUV.x+=.005*shimmer*sin(diff.y*157.+plume.z*67.+sin(diff.x*81.));
+  }
+  vec2 smear=vec2(0.);
+  if(pressure.w>0.){
+    vec2 d=vUv-pressure.xy;
+    float r=length(d*vec2(scale.x/scale.y,1.));
+    float front=exp(-abs(r-pressure.z*1.08)*21.)*pressure.w;
+    sampleUV-=d*.055*front;
+    smear=d*front*.036;
+  }
+  vec3 color=texture2D(tDiffuse,sampleUV).rgb;
+  if(dot(smear,smear)>.0000004){
+    color=(color*2.+texture2D(tDiffuse,sampleUV+smear).rgb+texture2D(tDiffuse,sampleUV-smear).rgb)*.25;
+  }
   float shadow=0.;
   if(quality>.5 && p.z>-185.){
     float radius=clamp(-p.z*.039,.42,3.);

@@ -18,6 +18,32 @@ const black = 0x151b22,
 const target = process.argv[2] ?? 'sedan'
 if (!['sedan', 'interim-comet', 'both'].includes(target))
   throw new Error('Expected sedan, interim-comet or both')
+// Share vertices only when all float bits match, including normal and colour.
+// The original triangle order and hard seams survive the index conversion.
+function indexSedan(geometry) {
+  const attributes = Object.values(geometry.attributes)
+  const bits = attributes.map((a) => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length))
+  const ids = new Map()
+  const indices = []
+  for (let i = 0; i < attributes[0].count; i++) {
+    const key = bits
+      .map((b, j) => {
+        const n = attributes[j].itemSize
+        return b.subarray(i * n, (i + 1) * n).join(',')
+      })
+      .join('/')
+    if (!ids.has(key)) {
+      const id = ids.size
+      ids.set(key, id)
+      for (const a of attributes) a.array.copyWithin(id * a.itemSize, i * a.itemSize, (i + 1) * a.itemSize)
+    }
+    indices.push(ids.get(key))
+  }
+  for (const [name, a] of Object.entries(geometry.attributes))
+    geometry.setAttribute(name, new T.BufferAttribute(a.array.slice(0, ids.size * a.itemSize), a.itemSize))
+  geometry.setIndex(indices)
+}
+
 const radius = 0.351
 for (const sport of target === 'both' ? [true, false] : [target === 'interim-comet']) {
   const parts = { paint: [], trim: [], windows: [], lights: [], details: [] }
@@ -270,6 +296,7 @@ for (const sport of target === 'both' ? [true, false] : [target === 'interim-com
     const geometry = mergeGeometries(list)
     for (const [attribute, data] of Object.entries(geometry.attributes))
       if (!data.array.every(Number.isFinite)) throw new Error('Non-finite ' + name + '.' + attribute)
+    if (!sport) indexSedan(geometry)
     const mesh = new T.Mesh(geometry, mat)
     mesh.name = name
     scene.add(mesh)

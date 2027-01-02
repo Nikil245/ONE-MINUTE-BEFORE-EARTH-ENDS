@@ -1,0 +1,32 @@
+attribute vec4 path;
+varying vec2 uvTrail;
+varying vec3 flux;
+uniform float elapsed,gain;
+uniform vec3 source;
+void main(){
+  float a=path.x*6.2831853;
+  float y=2.*path.y-1.;
+  vec3 dir=vec3(sqrt(1.-y*y)*cos(a),y,sqrt(1.-y*y)*sin(a));
+  float delay=path.z*path.z*1.65;
+  bool spark=path.w<.115;
+  float t=max(0.,elapsed-(spark?-.75+.33*path.z:delay));
+  float life=spark?.77+path.z:2.3+path.w*2.;
+  float burn=smoothstep(.0,.1,t)*(1.-smoothstep(life*.64,life,t))*(1.-smoothstep(3.28,4.29,elapsed));
+  vec3 speed=dir*(spark?36.+45.*path.w:42.+79.*fract(path.z*71.));
+  speed.y*=.63;
+  vec3 start=spark?source:dir*16.;
+  vec3 p=start+speed*t/(1.+.22*t);
+  p.y-=t*t*10.5;
+  vec3 vel=speed/pow(1.+.22*t,2.)-vec3(0.,21.*t,0.);
+  burn*=smoothstep(-124.,-80.,p.y);
+  vec3 drift=mat3(modelViewMatrix)*vel;
+  vec4 head=modelViewMatrix*vec4(p,1.);
+  vec2 tangent=normalize(drift.xy+.001);
+  float size=(.32+1.6*pow(path.w,5.))*(1.+smoothstep(1.2,2.2,elapsed));
+  float duration=mix(.05,.55,smoothstep(.38,2.52,t));
+  uvTrail=vec2(position.x+.5,position.y*2.);
+  head.xyz-=drift*duration*(1.-uvTrail.x)*burn;
+  head.xy+=vec2(-tangent.y,tangent.x)*position.y*size*(.3+.7*uvTrail.x);
+  flux=mix(vec3(5.2,.65,.035),vec3(8.,2.5,.28),path.w)*burn*gain;
+  gl_Position=projectionMatrix*head;
+}

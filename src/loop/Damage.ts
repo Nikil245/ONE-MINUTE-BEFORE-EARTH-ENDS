@@ -46,19 +46,20 @@ export class Damage {
   private out = new T.Matrix4()
   private previous = 0
   private dirty = new Set<T.InstancedMesh>()
-  constructor(private k: Kit) {
+  constructor(private k: Kit, group: T.Group) {
     this.ring.renderOrder = 10
     this.ring.visible = this.debris.visible = false
     this.debris.frustumCulled = false
     for (let i = 0; i < 1100; i++)
       this.debris.setColorAt(i, new T.Color([0xb1efff, 0xffbb73, 0x645049, 0x382721, 0xfff2c7][i % 5]))
     this.debris.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    k.scene.add(this.ring, this.debris)
+    group.add(this.ring, this.debris)
   }
   sample(t: number, level: number, smoke: Particles, fire: Particles) {
     if (!t && !this.previous) return
     this.previous = t
-    this.ring.visible = this.debris.visible = t > 0
+    this.ring.visible = t > 0 && t < 2.75
+    this.debris.visible = t > 0
     const wave = 2 + 94 * t
     this.ring.position.set(0, 0, -140)
     this.ring.scale.set(wave, wave * 0.67, wave)

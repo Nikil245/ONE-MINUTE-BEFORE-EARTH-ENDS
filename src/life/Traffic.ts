@@ -38,6 +38,7 @@ function wheelMaterial(source: T.MeshStandardMaterial) {
 }
 
 export class Traffic {
+  private bounds = new T.Sphere(new T.Vector3(), 7)
   private parts: T.InstancedMesh[] = []
   private familyShadows: T.InstancedMesh
   private shadows: T.InstancedMesh
@@ -79,7 +80,14 @@ export class Traffic {
     f.updateMatrix()
     batch.setMatrixAt(batch.count++, f.matrix)
   }
-  draw(sim: Simulation, eye: T.Vector3, _feet: T.Vector3, _comet: unknown, reduceFlash: boolean) {
+  draw(
+    sim: Simulation,
+    eye: T.Vector3,
+    _feet: T.Vector3,
+    _comet: unknown,
+    reduceFlash: boolean,
+    frustum?: T.Frustum,
+  ) {
     const f = this.frame
     this.shadows.count = 0
     this.familyShadows.count = 0
@@ -104,8 +112,13 @@ export class Traffic {
     for (let i = 0; i < sim.carCount; i++) {
       const car = sim.cars[i]
       const { x, z, dx, dz, track } = car
-      const dist = Math.hypot(x - eye.x, z - eye.z)
-      if (dist > 220) continue
+      const distanceSq = (x - eye.x) ** 2 + (z - eye.z) ** 2
+      if (distanceSq > 220 ** 2) continue
+      // Enclose both shadow planes and the reflected car across the sea plane.
+      if (frustum) {
+        this.bounds.center.set(x, 0, z)
+        if (!frustum.intersectsSphere(this.bounds)) continue
+      }
       const yaw = Math.atan2(dz, -dx)
       f.position.set(x, 0.014, z)
       const hit = car.contact.hit
@@ -114,7 +127,7 @@ export class Traffic {
       f.scale.setScalar(1)
       f.updateMatrix()
       for (const b of this.parts) {
-        if (b.name === 'details' && dist > 55) continue
+        if (b.name === 'details' && distanceSq > 55 ** 2) continue
         const j = b.count++
         b.setMatrixAt(j, f.matrix)
         if (b.name === 'paint') b.setColorAt(j, this.colors[i % this.colors.length])
@@ -129,6 +142,7 @@ export class Traffic {
       this.shade(x, 0.023, z, yaw, 6.71, 3.61)
     }
     for (const b of this.parts) {
+      if (!b.count) continue
       b.instanceMatrix.needsUpdate = true
       if (b.instanceColor) b.instanceColor.needsUpdate = true
       if (b.geometry.attributes.wheel) b.geometry.attributes.wheel.needsUpdate = true

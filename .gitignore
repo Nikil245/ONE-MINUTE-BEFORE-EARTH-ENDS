@@ -4,3 +4,8 @@ dist/
 .env*
 .DS_Store
 __pycache__/
+.phase12/
+.phase13/
+.phase14/
+
+/docs/recordings/**/*.mp4

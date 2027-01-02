@@ -193,7 +193,7 @@ try {
     run.cross()
     sprint()
     check('single loop win', l.phase === 'victory' && l.launchTime < 60 && l.impacts === 0)
-    render(9)
+    render(l.duration)
     key('Enter')
     const stopped = () =>
       p.capsule.isEnabled() &&
@@ -289,9 +289,9 @@ try {
     check('R preserves time and clues', l.remaining === remaining && l.authorized)
     render(9.999)
     check('last millisecond still playable', l.remaining > 0 && l.launch())
-    render(4.3)
+    render(5.2)
     check('intercept flash reduced', Number(document.querySelector('#flash').style.opacity) < 0.15)
-    render(4)
+    render(l.duration - l.elapsed)
     check('late win still cancels impact', l.finished && l.impacts === 10)
   })
   await page.reload()
